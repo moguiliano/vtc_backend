@@ -64,6 +64,7 @@ class ReservationCrudController extends AbstractCrudController
             ->linkToUrl(fn(Reservation $r) => $this->adminUrlGenerator
                 ->setController(FactureCrudController::class)
                 ->setAction(Action::NEW)
+                ->unset('entityId') // depuis la fiche réservation, sinon « facture n° 617 introuvable » (404, audit #32)
                 ->set('reservationId', $r->getId())
                 ->generateUrl())
             ->displayIf(fn() => $this->isGranted('ROLE_SUPER_ADMIN')) // D-065

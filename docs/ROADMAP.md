@@ -62,7 +62,7 @@
 - [ ] Séparer prénom / nom sur `User` (`getFirstname()` manquant dans SmsNotifier — à vérifier)
 - [ ] Supprimer les données de test fictives dans `ReservationController` (fallback « Karim ») — à vérifier
 - [ ] Page À propos
-- [ ] Fiche détail d'une facture (`/admin/facture/{id}`) en erreur 500 en mode dev : `ChoiceField` taux de TVA avec des nombres à virgule (constaté le 2026-11-23, déjà là avant la fondation)
+- [x] Fiche détail d'une facture (`/admin/facture/{id}`) en erreur 500 — en prod pour toute facture liée à une réservation (champ « Réservation liée ») ; corrigé avec le bouton « Créer une facture » de la fiche réservation (404) dans `fix/factures-admin` (2026-12-01), **à mettre en prod**
 - [ ] Route `/reservation/{id}/confirm` déclarée deux fois (`HomeController` et `ReservationController`, c'est la 2ᵉ qui sert) : supprimer la copie inutile
 
 ### 🗄️ Données
