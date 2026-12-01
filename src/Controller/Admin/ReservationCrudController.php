@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 use App\Entity\Reservation;
 use App\Repository\CompteAbonneRepository;
 use App\Repository\EntrepriseRepository;
+use App\Repository\VehicleCategoryRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
@@ -35,7 +36,21 @@ use Symfony\Component\PropertyAccess\PropertyAccess;
 
 class ReservationCrudController extends AbstractCrudController
 {
-    public function __construct(private AdminUrlGenerator $adminUrlGenerator) {}
+    public function __construct(
+        private AdminUrlGenerator $adminUrlGenerator,
+        private VehicleCategoryRepository $vehicleCategoryRepo,
+    ) {}
+
+    /** Véhicules lus en base, pas écrits en dur (audit #23) : ['Eco-Berline' => 'eco_berline', ...] */
+    private function choixVehicules(): array
+    {
+        $choix = [];
+        foreach ($this->vehicleCategoryRepo->findBy([], ['id' => 'ASC']) as $v) {
+            $choix[$v->getLabel()] = $v->getSlug();
+        }
+
+        return $choix;
+    }
 
     public static function getEntityFqcn(): string
     {
@@ -113,12 +128,7 @@ class ReservationCrudController extends AbstractCrudController
         $distance        = NumberField::new('distance', 'Distance (km)')->setNumDecimals(2);
         $duree           = NumberField::new('duree', 'Durée (min)');
         $typeVehicule    = ChoiceField::new('typeVehicule', 'Véhicule')
-            ->setChoices([
-                'Eco Berline'  => 'eco_berline',
-                'Berline'      => 'berline',
-                'Grand Coffre' => 'grand_coffre',
-                'Van'          => 'van',
-            ]);
+            ->setChoices(fn() => $this->choixVehicules());
         $prix = NumberField::new('prix', 'Prix (€)')->setNumDecimals(2);
         $commission = NumberField::new('commission', 'Commission (€)')->setNumDecimals(2)
             ->setHelp('Fixée dans « Partager la course ». Vide = taux par défaut.');

@@ -10,6 +10,11 @@
 - **Bloqué** : les corrections de l'audit (`fix/factures-admin`, commit `842709b`) ne sont toujours ni sur GitHub ni en prod.
 - **Prochaine étape** : lancer la phase 1 dans sa propre discussion (questions une par une, plan, puis code), en commençant par la sécurité de la connexion admin et la mise en prod des corrections de l'audit.
 
+### 2026-12-01 — Sécurité et affichage de l'admin (🧩 Fonctionnalités, `fix/factures-admin`)
+- **Fait** : audit #5 : jetons CSRF vérifiés sur la connexion admin (`enable_csrf`), « Changer mon mot de passe », la réservation rapide (`/admin/quick-book`) et les liens « Marquer lu / non lu » des messages (jeton dans le lien). #23 : choix « Véhicule » du formulaire réservation lu dans `VehicleCategory`. #31 : badges de statut en `text-bg-*` (texte foncé ou clair selon le fond) sur « Partager la course », la fiche abonné et la colonne Chauffeur. Testé en local (`zencar_audit`) : connexion sans jeton refusée et avec jeton OK, formulaires sans jeton → « La page a expiré », lien « Marquer lu » sans jeton sans effet et vrai lien OK, pages réservation (liste, fiche, modification), partage et facture en 200 ; 15 tests PHPUnit OK. Pas de migration.
+- **Bloqué** : #4 (limite d'essais de connexion) demande un nouveau paquet (`symfony/rate-limiter`), donc `composer install` en prod : à décider.
+- **Prochaine étape** : PR vers `main` puis mise en prod (`git pull` + cache) ; se reconnecter à l'admin après la mise en prod.
+
 ### 2026-12-01 — Correction des factures dans l'admin (🧩 Fonctionnalités, `fix/factures-admin`)
 - **Fait** : 2 bugs trouvés à l'audit corrigés. 1) Fiche détail d'une facture liée à une réservation en erreur 500 (5 factures sur 9 en prod) : le champ « Réservation liée » affiche maintenant un texte calculé (`Facture::getReservationLibelle()`, « #617 » ou « — »). 2) Bouton « Créer une facture » de la fiche réservation en 404 : le lien ne garde plus le numéro de la réservation (`unset('entityId')`). Testé en local sur une base de test (`zencar_audit`) : fiche facture liée et non liée OK, PDF OK, bouton depuis la fiche et depuis la liste → formulaire pré-rempli ; 15 tests PHPUnit OK (2 nouveaux). Pas de migration.
 - **Bloqué** : rien.

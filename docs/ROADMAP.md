@@ -63,6 +63,7 @@
 - [ ] Supprimer les données de test fictives dans `ReservationController` (fallback « Karim ») — à vérifier
 - [ ] Page À propos
 - [x] Fiche détail d'une facture (`/admin/facture/{id}`) en erreur 500 — en prod pour toute facture liée à une réservation (champ « Réservation liée ») ; corrigé avec le bouton « Créer une facture » de la fiche réservation (404) dans `fix/factures-admin` (2026-12-01), **à mettre en prod**
+- [x] Admin, sécurité et affichage (audit #5, #23, #31 ; branche `fix/factures-admin`, **à mettre en prod**) : jetons CSRF vérifiés sur la connexion admin, « Changer mon mot de passe », la réservation rapide et « Marquer lu / non lu » ; liste des véhicules du formulaire réservation lue en base ; badges de statut lisibles (couleur du texte automatique). Reste #4 (limite d'essais de connexion : demande d'ajouter `symfony/rate-limiter`, donc un `composer install` en prod).
 - [ ] Route `/reservation/{id}/confirm` déclarée deux fois (`HomeController` et `ReservationController`, c'est la 2ᵉ qui sert) : supprimer la copie inutile
 
 ### 🗄️ Données
