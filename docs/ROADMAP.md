@@ -20,23 +20,48 @@
    - **Reste à faire** (point du 2026-11-25, ordre conseillé) : 1) ~~« Mot de passe oublié » et EasyAdmin en français~~ → fait (D-108, D-109), reste à configurer l'adresse d'envoi des e-mails en prod (`MAILER_DSN`) ; 2) étape 4 bons et factures à son nom (module factorisé D-088 ; D-001/D-003 brouillon → émise et D-002 TVA à trancher) ; 3) étape 6 fin d'essai automatique, suivi des paiements, facture d'abonnement ZenCAR → abonné ; 4) étape 5 Partager pour le dispatcheur (+ peut-il confier une course à un abonné ?) ; 5) CGV d'abonnement et RGPD (ZenCAR sous-traitant des données clients des abonnés), à valider par un professionnel ; 6) test complet sur un vrai téléphone.
    - Abonnés = futurs chauffeurs de ZenCAR (D-079) : [x] **A** « Chauffeur retenu » choisi parmi les abonnés validés (texte libre gardé, filtre « Abonné retenu », D-083 — **en prod le 2026-11-25**, PR #20) · [ ] plus tard **C** bourse aux courses (revoir D-011, sous-traitance, assurance, facturation)
 
+## 🧭 Gestion des réservations — plan de refonte (avis « dev senior » du Pilote, 2026-12-20)
+
+> Constat : fondations saines (cloisonnement par entreprise via `EntrepriseFilter`, logique dans des services testés, rôles hiérarchisés, liens protégés par jeton). Mais l'admin est un outil pour **modifier des données**, pas pour **gérer l'activité** : il doit répondre à « qu'est-ce que je dois faire maintenant ? ».
+> Ordre conseillé : phase 1 puis phase 2 (= la « gestion des réservations plus complète » demandée en priorité), puis phase 3, puis phase 4. Chaque phase : questions une par une, plan, puis code, dans sa propre discussion et sa propre branche.
+
+**Phase 1 — Remise à niveau (1 à 2 jours)**
+- [ ] Liste des réservations triée par **date de course** (aujourd'hui : par ID, ordre de saisie)
+- [ ] Onglets rapides : **Aujourd'hui / Demain / À attribuer / En cours / Terminées**
+- [ ] Filtres : statut, date de course, véhicule, mode de règlement (aujourd'hui : seulement « Abonné retenu » et « Statut chauffeur »)
+- [ ] Liste allégée et lisible sur téléphone (aujourd'hui 13 colonnes, dont un texte long)
+- [ ] Choix « Véhicule » lus depuis `VehicleCategory` (aujourd'hui 4 choix écrits en dur dans `ReservationCrudController`, contraire à `CLAUDE.md`)
+- [ ] 🔴 Connexion admin : limite de tentatives (`login_throttling`) + `enable_csrf: true` sur le pare-feu `main` (le jeton est envoyé par la page mais pas vérifié)
+- [ ] 🔴 Mettre en prod les corrections de l'audit (branche locale `fix/factures-admin`, commit `842709b`, pas encore sur GitHub)
+
+**Phase 2 — Outil de dispatch (environ 1 semaine)**
+- [ ] **Tableau de bord** (reprend le « Tableau de bord régulateur », D-070) : courses du jour et du lendemain, courses sans chauffeur retenu (à dispatcher en priorité) avec un bouton « Partager » par ligne, chiffre d'affaires et commissions de la semaine
+- [ ] **Planning** vue jour / semaine, façon agenda
+- [ ] **Statuts encadrés** (D-005, D-010 ; les 7 statuts de `ReservationStatus` existent déjà, confirmation auto en place) (composant Symfony Workflow) : boutons « Assigner », « Arrivé », « À bord », « Terminer », « Annuler » ; transitions impossibles refusées (ex. Annulée → Client à bord) ; heure enregistrée à chaque étape
+- [ ] **Journal des actions** par réservation : qui a fait quoi, et quand (aujourd'hui seulement « Modifiée par / le »)
+
+**Phase 3 — Les données qui font gagner de l'argent**
+- [ ] **Fiche client** (retrouvée par le téléphone E.164) : historique des courses, notes, fidélité, remise retour (D-026). Aujourd'hui prénom et téléphone sont recopiés sur chaque réservation.
+- [ ] **Fiche chauffeur** : véhicule, documents avec date d'expiration (carte VTC, assurance), **relevé mensuel des commissions**. Aujourd'hui 3 notions de chauffeur : `chauffeurRetenu` (texte libre), `abonneRetenu`, `statutChauffeur`.
+
+**Phase 4 — Automatisation et fiabilité**
+- [ ] Rappel SMS la veille de la course
+- [ ] Export comptable (CSV)
+- [ ] Tests PHPUnit de `PhoneNormalizerService` et du Mailer, et tests automatiques sur les droits (ex. « le régulateur ne peut pas ouvrir telle page ») : aujourd'hui seuls le calcul de prix et la création de réservation sont testés
+
 ## ⏳ En attente
 
 ### 🧩 Fonctionnalités
-- [ ] **Tableau de bord régulateur** (D-070) : page d'accueil du régulateur avec les courses du jour et du lendemain, les courses sans chauffeur retenu (à dispatcher en priorité) et un bouton « Partager » par ligne. À revoir après quelques semaines d'usage réel.
 - [ ] **Partager la course, suite** (idées gardées de D-028) : lien GPS Waze/Maps dans le partage complet ; trace des envois (« Remerciement envoyé le… ») ;
   ~~champ « chauffeur assigné »~~ → fait avec le Régulateur (« Chauffeur retenu », D-067)
 - [ ] **Facture brouillon → émise** (D-001, D-003) — branche `feature/facturation-emission` :
   statut brouillon/émise, bouton « Émettre », facture verrouillée une fois émise,
   numéro `FAC-AAAA-0001` attribué à l'émission (pas à la création), avoir pour corriger une facture émise
 - [ ] TVA des factures : en attente de la réponse du comptable (D-002)
-- [ ] **Statut de réservation** (D-005, D-010) : les 7 statuts existent déjà (`App\Enum\ReservationStatus`) et sont modifiables dans EasyAdmin ;
-  confirmation auto déjà en place. Reste seulement : boutons rapides « Annuler » et « Terminée » + filtre par statut (à vérifier)
 - [ ] Service Mailer : confirmation client, notification admin, accusé contact
 - [ ] Séparer prénom / nom sur `User` (`getFirstname()` manquant dans SmsNotifier — à vérifier)
 - [ ] Supprimer les données de test fictives dans `ReservationController` (fallback « Karim ») — à vérifier
 - [ ] Page À propos
-- [ ] Tests PHPUnit : PhoneNormalizerService, Mailer (calcul de prix et création de réservation : faits avec la fondation, `tests/Service/`)
 - [ ] Fiche détail d'une facture (`/admin/facture/{id}`) en erreur 500 en mode dev : `ChoiceField` taux de TVA avec des nombres à virgule (constaté le 2026-11-23, déjà là avant la fondation)
 - [ ] Route `/reservation/{id}/confirm` déclarée deux fois (`HomeController` et `ReservationController`, c'est la 2ᵉ qui sert) : supprimer la copie inutile
 
@@ -59,7 +84,6 @@
 ### 🚀 Infra
 - [x] 🔴 **Confidentialité** (2026-11-16, branche `docs/prod-facturation`, **à mettre en prod**) : bon de commande PDF et page de succès protégés par un jeton secret dans le lien (`?t=…`, `App\Service\ReservationAccess`) ; confirmation (`/reservation/{id}/confirm`) acceptée seulement depuis le navigateur qui a créé la réservation ; l'admin et le régulateur gardent l'accès libre. Les anciens liens sans jeton ne marchent plus (sauf pour l'admin).
 - [ ] Sécurité : le code OTP n'est vérifié que dans le navigateur ; `/confirm` ne vérifie pas côté serveur que le téléphone a été validé → lier la vérification OTP à la réservation
-- [ ] Formulaire admin EasyAdmin : choix `typeVehicule` codés en dur dans `ReservationCrudController` → les lire depuis `VehicleCategory`
 - [ ] Mettre Git à jour (`brew install git`, version actuelle 2.15 de 2017)
 - [ ] **Aligner la base de prod sur le code** : `doctrine:schema:update --dump-sql` montre 7 retouches (champs NULL/NOT NULL, 2 index sur `verification_code`).
   Vérifier d'abord en local la taille du champ `verification_code.code` (VARCHAR(6) alors que le code OTP est hashé ?), puis écrire une vraie migration.
