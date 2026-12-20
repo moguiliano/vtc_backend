@@ -20,6 +20,35 @@
    - **Reste à faire** (point du 2026-11-25, ordre conseillé) : 1) ~~« Mot de passe oublié » et EasyAdmin en français~~ → fait (D-108, D-109), reste à configurer l'adresse d'envoi des e-mails en prod (`MAILER_DSN`) ; 2) étape 4 bons et factures à son nom (module factorisé D-088 ; D-001/D-003 brouillon → émise et D-002 TVA à trancher) ; 3) étape 6 fin d'essai automatique, suivi des paiements, facture d'abonnement ZenCAR → abonné ; 4) étape 5 Partager pour le dispatcheur (+ peut-il confier une course à un abonné ?) ; 5) CGV d'abonnement et RGPD (ZenCAR sous-traitant des données clients des abonnés), à valider par un professionnel ; 6) test complet sur un vrai téléphone.
    - Abonnés = futurs chauffeurs de ZenCAR (D-079) : [x] **A** « Chauffeur retenu » choisi parmi les abonnés validés (texte libre gardé, filtre « Abonné retenu », D-083 — **en prod le 2026-11-25**, PR #20) · [ ] plus tard **C** bourse aux courses (revoir D-011, sous-traitance, assurance, facturation)
 
+## 🧭 Gestion des réservations — plan de refonte (avis « dev senior » du Pilote, 2026-12-20)
+
+> Constat : fondations saines (cloisonnement par entreprise via `EntrepriseFilter`, logique dans des services testés, rôles hiérarchisés, liens protégés par jeton). Mais l'admin est un outil pour **modifier des données**, pas pour **gérer l'activité** : il doit répondre à « qu'est-ce que je dois faire maintenant ? ».
+> Ordre conseillé : phase 1 puis phase 2 (= la « gestion des réservations plus complète » demandée en priorité), puis phase 3, puis phase 4. Chaque phase : questions une par une, plan, puis code, dans sa propre discussion et sa propre branche.
+
+**Phase 1 — Remise à niveau (1 à 2 jours)**
+- [ ] Liste des réservations triée par **date de course** (aujourd'hui : par ID, ordre de saisie)
+- [ ] Onglets rapides : **Aujourd'hui / Demain / À attribuer / En cours / Terminées**
+- [ ] Filtres : statut, date de course, véhicule, mode de règlement (aujourd'hui : seulement « Abonné retenu » et « Statut chauffeur »)
+- [ ] Liste allégée et lisible sur téléphone (aujourd'hui 13 colonnes, dont un texte long)
+- [ ] Choix « Véhicule » lus depuis `VehicleCategory` (aujourd'hui 4 choix écrits en dur dans `ReservationCrudController`, contraire à `CLAUDE.md`)
+- [ ] 🔴 Connexion admin : limite de tentatives (`login_throttling`) + `enable_csrf: true` sur le pare-feu `main` (le jeton est envoyé par la page mais pas vérifié)
+- [ ] 🔴 Mettre en prod les corrections de l'audit (branche locale `fix/factures-admin`, commit `842709b`, pas encore sur GitHub)
+
+**Phase 2 — Outil de dispatch (environ 1 semaine)**
+- [ ] **Tableau de bord** : courses du jour, à attribuer, chiffre d'affaires et commissions de la semaine (reprend le « Tableau de bord régulateur », D-070)
+- [ ] **Planning** vue jour / semaine, façon agenda
+- [ ] **Statuts encadrés** (composant Symfony Workflow) : boutons « Assigner », « Arrivé », « À bord », « Terminer », « Annuler » ; transitions impossibles refusées (ex. Annulée → Client à bord) ; heure enregistrée à chaque étape
+- [ ] **Journal des actions** par réservation : qui a fait quoi, et quand (aujourd'hui seulement « Modifiée par / le »)
+
+**Phase 3 — Les données qui font gagner de l'argent**
+- [ ] **Fiche client** (retrouvée par le téléphone E.164) : historique des courses, notes, fidélité, remise retour (D-026). Aujourd'hui prénom et téléphone sont recopiés sur chaque réservation.
+- [ ] **Fiche chauffeur** : véhicule, documents avec date d'expiration (carte VTC, assurance), **relevé mensuel des commissions**. Aujourd'hui 3 notions de chauffeur : `chauffeurRetenu` (texte libre), `abonneRetenu`, `statutChauffeur`.
+
+**Phase 4 — Automatisation et fiabilité**
+- [ ] Rappel SMS la veille de la course
+- [ ] Export comptable (CSV)
+- [ ] Tests automatiques sur les droits (ex. « le régulateur ne peut pas ouvrir telle page ») : aujourd'hui seuls le calcul de prix et la création de réservation sont testés
+
 ## ⏳ En attente
 
 ### 🧩 Fonctionnalités
