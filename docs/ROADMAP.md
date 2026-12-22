@@ -6,8 +6,8 @@
 
 | # | Objectif | Chantier | Branche | Prochaine étape |
 |---|---|---|---|---|
-| 1 | Facturation (factures + fiche société) | 🧩 Fonctionnalités | `feature/facturation` | **Mise en prod seule le 2026-11-15** (D-020 modifiée) ; ensuite : « brouillon → émise » (D-001, D-003) |
-| 2 | Campagne Google Ads — 5 groupes | 📣 Marketing | — | Créer les 5 groupes dans l'interface Google Ads |
+| 1 | Facturation (factures + fiche société) | 🧩 Fonctionnalités | `feature/facturation` | En prod depuis le 2026-11-15 ; prochaine étape : « brouillon → émise » (D-001, D-003) |
+| 2 | Campagne Google Ads — optimisation à 12 €/jour | 📣 Marketing | `docs/optimisation-ads-2026-11-22` | Voir `docs/marketing/optimisation-ads-2026-11-22.md` ; décisions D-049 à D-053, D-057, D-058 à trancher. *À mettre à jour par la discussion Ads (dernier point : 2026-11-22).* |
 
 ## 🏗️ Plateforme multi-entreprises (D-011 à D-021) — ordre décidé (D-020, modifié par D-072 : abonnés avant collaborateurs)
 
@@ -17,7 +17,7 @@
 3. [ ] **Collaborateurs** (après les Espaces abonnés, D-072) (D-018, D-019) : comptes établissements de SIMPLICI CAB, forfaits propres + remise %, paiement « sur le compte » (facture mensuelle) ou par le passager, au choix par commande
 4. [ ] 🔨 **Espaces abonnés — en cours** (fait avant les Collaborateurs, D-072 ; branche `feature/espaces-abonnes`) (D-011 à D-017, D-059) : 2 types d'abonnés, **chauffeur indépendant** et **dispatcheur** (= chauffeur indépendant + « Partager la course » sur WhatsApp, Telegram, SMS et partage) ; outil de gestion, 1 compte par abonné, saisie société une fois puis validation super-admin (rien d'accessible avant), états en attente / actif / lecture seule, paiement manuel, catégories communes + prix propres, bons et factures à son nom avec sa numérotation. Prix (D-022) : 10 € TTC / mois chauffeur, 30 € TTC / mois dispatcheur, 1 mois d'essai, paiement mensuel
    - Découpage (D-073 ; ordre modifié par D-085 : 3 « ses prix » avant 2 « ses courses ») : [x] 1. compte et porte d'entrée (inscription `/espace/inscription`, connexion, « Ma société » puis validation, menu « Abonnés », cloisonnement — **en prod le 2026-11-25** (PR #18), 1 migration) · [x] 2a. ses courses (« Nouvelle course » + « Mes courses », D-097 à D-103 — **en prod le 2026-11-25**, PR #22) · [x] 2b. courses reçues (D-100 à D-107 : guichet, statut chauffeur synchronisé, alerte « retiré » — **en prod le 2026-11-25**, PR #23) · [x] 3. ses prix (`/espace/mes-prix`, D-087 à D-096 — **en prod le 2026-11-25**, PR #21) · [ ] 4. ses bons et factures · [ ] 5. Partager la course (dispatcheur) · [ ] 6. fin d'essai / actif / lecture seule
-   - **Reste à faire** (point du 2026-11-25, ordre conseillé) : 1) ~~« Mot de passe oublié » et EasyAdmin en français~~ → fait (D-108, D-109), reste à configurer l'adresse d'envoi des e-mails en prod (`MAILER_DSN`) ; 2) étape 4 bons et factures à son nom (module factorisé D-088 ; D-001/D-003 brouillon → émise et D-002 TVA à trancher) ; 3) étape 6 fin d'essai automatique, suivi des paiements, facture d'abonnement ZenCAR → abonné ; 4) étape 5 Partager pour le dispatcheur (+ peut-il confier une course à un abonné ?) ; 5) CGV d'abonnement et RGPD (ZenCAR sous-traitant des données clients des abonnés), à valider par un professionnel ; 6) test complet sur un vrai téléphone.
+   - **Reste à faire** (point du 2026-11-25, ordre conseillé) : 1) ~~« Mot de passe oublié » et EasyAdmin en français~~ → fait et en prod (D-108, D-109, PR #24 ; correctif 403 « Grille de prix » PR #25), reste à configurer l'adresse d'envoi des e-mails en prod (`MAILER_DSN`) ; 2) étape 4 bons et factures à son nom (module factorisé D-088 ; D-001/D-003 brouillon → émise et D-002 TVA à trancher) ; 3) étape 6 fin d'essai automatique, suivi des paiements, facture d'abonnement ZenCAR → abonné ; 4) étape 5 Partager pour le dispatcheur (+ peut-il confier une course à un abonné ?) ; 5) CGV d'abonnement et RGPD (ZenCAR sous-traitant des données clients des abonnés), à valider par un professionnel ; 6) test complet sur un vrai téléphone.
    - Abonnés = futurs chauffeurs de ZenCAR (D-079) : [x] **A** « Chauffeur retenu » choisi parmi les abonnés validés (texte libre gardé, filtre « Abonné retenu », D-083 — **en prod le 2026-11-25**, PR #20) · [ ] plus tard **C** bourse aux courses (revoir D-011, sous-traitance, assurance, facturation)
 
 ## 🧭 Gestion des réservations — plan de refonte (avis « dev senior » du Pilote, 2026-12-20)
@@ -30,9 +30,23 @@
 - [ ] Onglets rapides : **Aujourd'hui / Demain / À attribuer / En cours / Terminées**
 - [ ] Filtres : statut, date de course, véhicule, mode de règlement (aujourd'hui : seulement « Abonné retenu » et « Statut chauffeur »)
 - [ ] Liste allégée et lisible sur téléphone (aujourd'hui 13 colonnes, dont un texte long)
-- [ ] Choix « Véhicule » lus depuis `VehicleCategory` (aujourd'hui 4 choix écrits en dur dans `ReservationCrudController`, contraire à `CLAUDE.md`)
+- [x] Choix « Véhicule » lus depuis `VehicleCategory` (`fix/factures-admin`, 2026-12-01) — **à mettre en prod**
 - [x] 🔴 Connexion admin : `enable_csrf` (`fix/factures-admin`) + limite de tentatives admin et espace (`fix/securite-anti-abus`, 2026-12-23) — **à mettre en prod**
-- [ ] 🔴 Mettre en prod les corrections de l'audit (branche locale `fix/factures-admin`, commit `842709b`, pas encore sur GitHub)
+- [ ] 🔴 Mettre en prod les corrections de l'audit : file de 7 branches locales à pousser **dans l'ordre** (voir « Audit du 2026-11-30 » ci-dessous). La 1ʳᵉ, `fix/factures-admin`, corrige aussi « Consulter » → « Créer une facture » en 404 (signalé le 2026-12-22) et la fiche d'une facture liée à une réservation en 500.
+
+**Audit du 2026-11-30** (`docs/audit-2026-11-30.md`) — état au 2026-12-23
+- Corrigé, **à pousser puis mettre en prod, dans cet ordre** (chaque branche part de la précédente) :
+  1. [x] `fix/factures-admin` : fiche facture 500 (#28), « Créer une facture » 404 (#32), CSRF admin (#5), véhicules lus en base (#23), badge lisible (#31)
+  2. [x] `fix/securite-anti-abus` : codes SMS (pays D-110, 5 / heure / IP, vérifiés côté serveur) (#2), limite d'essais de connexion (#4), réservation rapide réservée à l'équipe (D-111, #6), calcul de trajet sans commission + limite (#9), erreur technique masquée (#15 en partie) — **nouveau paquet : `composer install`**
+  3. [x] `fix/prix-serveur` : prix, distance et durée recalculés par le serveur (#1)
+  4. [x] `fix/reservations-fantomes` : réservation créée seulement à la confirmation (D-112, #7, #29) ; anciens fantômes gardés (D-113)
+  5. [x] `chore/maj-bibliotheques` : Symfony 7.2.9, EasyAdmin 4.29, dompdf 3.1.6, Twig 3.32 (#3, partie sans risque) — **`composer install`**
+  6. [x] `fix/page-taxi-tarif` : page Taxi sans promesse de prix fixe (#10)
+  7. [x] `docs/rattrapage-2026-12-23` : cette documentation (audit, journaux, décisions D-033 à D-058)
+- À faire **par toi** : Twilio « Geo permissions » = France + voisins (D-110) et vérifier que le compte Twilio est actif ; forcer HTTPS chez Infomaniak (#8) ; restreindre la clé HERE au domaine (#14) ; adresse d'envoi e-mail + `MAILER_DSN` ; comptable : mentions B2B et trajet sur la facture (#33, avec D-002)
+- [ ] 🟠 Symfony 7.2 → 7.4 (version longue durée) : les 104 failles restantes sont toutes dans Symfony 7.2 (#3) — chantier à part
+- [ ] 🟡 Image d'accueil 2,4 Mo (#11), pages 404/500 en anglais (#12), formulaire de contact sans anti-spam (#13), code SMS stocké en clair (#15), CSP, `json_encode|raw`, prix en dur dans 2 descriptions, prix avec point, `robots.txt`, `/success` en double, fichiers oubliés, `npm audit`, inscription abonné sans limite (#17 à #26)
+- [ ] 🧹 Données de test en prod : réservation n° 617 « TEST AUDIT » (annulée) et facture FAC-2026-0009 (avoir quand D-001 sera fait)
 
 **Phase 2 — Outil de dispatch (environ 1 semaine)**
 - [ ] **Tableau de bord** (reprend le « Tableau de bord régulateur », D-070) : courses du jour et du lendemain, courses sans chauffeur retenu (à dispatcher en priorité) avec un bouton « Partager » par ligne, chiffre d'affaires et commissions de la semaine
@@ -60,11 +74,11 @@
 - [ ] TVA des factures : en attente de la réponse du comptable (D-002)
 - [ ] Service Mailer : confirmation client, notification admin, accusé contact
 - [ ] Séparer prénom / nom sur `User` (`getFirstname()` manquant dans SmsNotifier — à vérifier)
-- [ ] Supprimer les données de test fictives dans `ReservationController` (fallback « Karim ») — à vérifier
+- [x] Supprimer les données de test fictives dans `ReservationController` (fallback « Karim ») — vérifié à l'audit du 2026-11-30 : n'existe plus
 - [ ] Page À propos
 - [x] Fiche détail d'une facture (`/admin/facture/{id}`) en erreur 500 — en prod pour toute facture liée à une réservation (champ « Réservation liée ») ; corrigé avec le bouton « Créer une facture » de la fiche réservation (404) dans `fix/factures-admin` (2026-12-01), **à mettre en prod**
 - [x] Admin, sécurité et affichage (audit #5, #23, #31 ; branche `fix/factures-admin`, **à mettre en prod**) : jetons CSRF vérifiés sur la connexion admin, « Changer mon mot de passe », la réservation rapide et « Marquer lu / non lu » ; liste des véhicules du formulaire réservation lue en base ; badges de statut lisibles (couleur du texte automatique). Reste #4 (limite d'essais de connexion : demande d'ajouter `symfony/rate-limiter`, donc un `composer install` en prod).
-- [ ] Route `/reservation/{id}/confirm` déclarée deux fois (`HomeController` et `ReservationController`, c'est la 2ᵉ qui sert) : supprimer la copie inutile
+- [x] Route `/reservation/{id}/confirm` déclarée deux fois : copie de `HomeController` retirée, puis la route remplacée par `/reservation/confirmer` (`fix/securite-anti-abus`, `fix/reservations-fantomes`, 2026-12-23) — **à mettre en prod**
 
 ### 🗄️ Données
 - [ ] `PricingRule` (majoration nuit, commission) en BDD au lieu de `services.yaml`
@@ -79,11 +93,11 @@
 
 ### 📣 Marketing / SEO
 - [ ] Compléter le footer (mentions légales, RGPD, liens, téléphone)
-- [x] Remplacer les 3 avis statiques par la vraie note Google (D-009) — `feature/marketing`, 2026-11-15 : note + nombre d'avis modifiables dans EasyAdmin > Avis Google (table `site_settings`, **migration à lancer en prod**)
+- [x] Remplacer les 3 avis statiques par la vraie note Google (D-009) — `feature/marketing`, 2026-11-15 : note + nombre d'avis modifiables dans EasyAdmin > Avis Google (table `site_settings`, migration jouée en prod avec les mises en prod suivantes)
 - [x] Urgences de la priorisation marketing (2026-11-15, `feature/marketing`) : promesses « taxi agréé », « plateforme », photo, horaires et zone des données structurées, FAQ seniors « non remboursé », bannière cookies + Consent Mode v2 (GTM chargé seulement après accord)
 
 ### 🚀 Infra
-- [x] 🔴 **Confidentialité** (2026-11-16, branche `docs/prod-facturation`, **à mettre en prod**) : bon de commande PDF et page de succès protégés par un jeton secret dans le lien (`?t=…`, `App\Service\ReservationAccess`) ; confirmation (`/reservation/{id}/confirm`) acceptée seulement depuis le navigateur qui a créé la réservation ; l'admin et le régulateur gardent l'accès libre. Les anciens liens sans jeton ne marchent plus (sauf pour l'admin).
+- [x] 🔴 **Confidentialité** (2026-11-16, PR #6, en prod depuis les mises en prod de novembre) : bon de commande PDF et page de succès protégés par un jeton secret dans le lien (`?t=…`, `App\Service\ReservationAccess`) ; confirmation (`/reservation/{id}/confirm`) acceptée seulement depuis le navigateur qui a créé la réservation ; l'admin et le régulateur gardent l'accès libre. Les anciens liens sans jeton ne marchent plus (sauf pour l'admin).
 - [x] Sécurité : code SMS vérifié côté serveur et lié à la réservation, pays limités, 5 codes / heure / IP (`fix/securite-anti-abus`, 2026-12-23, D-110) — **à mettre en prod**
 - [ ] Mettre Git à jour (`brew install git`, version actuelle 2.15 de 2017)
 - [ ] **Aligner la base de prod sur le code** : `doctrine:schema:update --dump-sql` montre 7 retouches (champs NULL/NOT NULL, 2 index sur `verification_code`).

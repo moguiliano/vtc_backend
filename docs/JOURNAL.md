@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-23 — Rattrapage de la documentation (Pilote, `docs/rattrapage-2026-12-23`)
+- **Fait** : regroupé dans une seule branche ce qui n'était pas sur `main` : rapport d'audit du 2026-11-30 (`docs/audit-2026-11-30.md`) et ses 2 entrées de journal ; journaux des mises en prod #24, #25, #26 (branche `docs/journal-prod-24-25`, jamais fusionnée) ; note du bug « Créer une facture » (`docs/bug-creer-facture`) ; décisions D-033 à D-041 (traçage des visites, non commitées) et D-042 à D-058 (Google Ads : PR #11 + D-057, D-058 non commitées) avec `docs/marketing/optimisation-ads-2026-11-22.md`. Roadmap : tableau « En cours » remis à jour, lignes déjà faites cochées (fallback « Karim », confidentialité en prod, migration `site_settings`), bloc « Audit du 2026-11-30 » avec l'ordre de mise en prod des 7 branches.
+- **Bloqué** : rien. Une fois cette branche fusionnée, la PR #11 et les branches `docs/audit-2026-11-30`, `docs/bug-creer-facture`, `docs/journal-prod-24-25` deviennent inutiles (à fermer / supprimer, avec ton accord).
+- **Prochaine étape** : pousser les 7 branches dans l'ordre, une PR chacune (ou une seule PR avec la dernière), fusionner dans l'ordre, puis une seule mise en prod : sauvegarde, `git pull`, `composer install --no-dev --optimize-autoloader`, cache (pas de migration).
+
 ### 2026-12-23 — Page Taxi : plus de promesse de prix fixe pour le taxi (📣 Marketing, `fix/page-taxi-tarif`)
 - **Fait** : audit #10. Sur `/taxi-marseille`, « Tarif fixe affiché avant réservation — pas de surge pricing » devient « Côté VTC : prix fixe affiché avant réservation » ; la FAQ « Quel est le tarif d'un taxi Marseille aéroport ? » dit maintenant : taxi = compteur aux tarifs officiels, VTC = prix fixe affiché avant confirmation (aussi dans les données lues par Google). Textes validés par l'utilisateur (« Oui, ces textes »). Vérifié en local : page affichée, les 3 blocs de données Google restent valides, plus aucun « surge ».
 - **Bloqué** : rien. Le même fichier a un petit changement non enregistré sur `feature/marketing` (zone Aix-en-Provence), à un autre endroit : pas de conflit attendu.
@@ -33,6 +38,7 @@
 ### 2026-12-20 — Avis « dev senior » sur l'admin + plan de refonte de la gestion des réservations (Pilote)
 - **Fait** : relecture du code de l'admin sur `main` (lecture seule). Points forts : cloisonnement par entreprise (`EntrepriseFilter`), services testés, rôles hiérarchisés, liens protégés par jeton, décisions tracées. Problèmes : pas de vue « exploitation » (liste triée par ID, pas de filtre statut/date), statuts sans règles ni historique, pas d'entité Client, chauffeur en texte libre, véhicules écrits en dur, liste surchargée, connexion admin sans limite de tentatives ni vérification du jeton CSRF, droits non testés. Plan en 4 phases ajouté dans `ROADMAP.md` (section « Gestion des réservations — plan de refonte »).
 - **Bloqué** : les corrections de l'audit (`fix/factures-admin`, commit `842709b`) ne sont toujours ni sur GitHub ni en prod.
+- **Signalé le 2026-12-22** : réservation → « Consulter » → « Créer une facture » affiche une page d'erreur ; depuis la liste (sans « Consulter »), le même bouton marche. Déjà corrigé sur `fix/factures-admin` (commit `c810d04`), pas encore en ligne.
 - **Prochaine étape** : lancer la phase 1 dans sa propre discussion (questions une par une, plan, puis code), en commençant par la sécurité de la connexion admin et la mise en prod des corrections de l'audit.
 
 ### 2026-12-01 — Sécurité et affichage de l'admin (🧩 Fonctionnalités, `fix/factures-admin`)
@@ -44,6 +50,27 @@
 - **Fait** : 2 bugs trouvés à l'audit corrigés. 1) Fiche détail d'une facture liée à une réservation en erreur 500 (5 factures sur 9 en prod) : le champ « Réservation liée » affiche maintenant un texte calculé (`Facture::getReservationLibelle()`, « #617 » ou « — »). 2) Bouton « Créer une facture » de la fiche réservation en 404 : le lien ne garde plus le numéro de la réservation (`unset('entityId')`). Testé en local sur une base de test (`zencar_audit`) : fiche facture liée et non liée OK, PDF OK, bouton depuis la fiche et depuis la liste → formulaire pré-rempli ; 15 tests PHPUnit OK (2 nouveaux). Pas de migration.
 - **Bloqué** : rien.
 - **Prochaine étape** : PR vers `main` puis mise en prod (`git pull` + cache, sans migration) ; vérifier en ligne `/admin/facture/9`.
+
+### 2026-12-01 — Test de l'admin en prod (Pilote, `docs/audit-2026-11-30`)
+- **Fait** : test en lecture seule, connecté par toi : 13 menus, fiches, formulaires (sans envoi), filtres, tri, pagination, Partager, PDF, réservation par téléphone jusqu'aux prix (nuit OK). Résultats ajoutés à `docs/audit-2026-11-30.md` (#28 à #30).
+- **Bloqué** : rien. Non testé : la vue régulateur, les actions qui écrivent.
+- **Suite** : parcours complet en prod avec ton accord : réservation n° 617 « TEST AUDIT » (sans SMS, puis annulée) + facture FAC-2026-0009 ; PDF justes ; bouton « Créer une facture » depuis la fiche réservation en 404 (#32).
+- **Prochaine étape** : corriger la fiche facture (#28) et le bouton (#32) ensemble (petit), ou commencer par la limite des SMS (#2).
+
+### 2026-11-30 — Audit complet du site et du code (Pilote, `docs/audit-2026-11-30`)
+- **Fait** : audit en lecture seule de dzencar.fr et de `main` (`db96948`) → `docs/audit-2026-11-30.md` : 2 🔴, 14 🟠, 11 🟡. Critiques : prix enregistré tel que le navigateur l'envoie ; SMS envoyables sans limite vers n'importe quel numéro (risque de facture Twilio). Vérifié sans souci : URL admin / espace / bons / succès protégées, debug coupé, aucun secret dans Git, lints et 13 tests OK, schéma des migrations = code. « Karim » n'existe plus (coché). Aucun formulaire envoyé, aucun SMS.
+- **Bloqué** : non vérifiables sans toi : schéma de la base de prod (`--dump-sql` en lecture seule), nombre de réservations « fantômes » dans l'admin, Geo permissions Twilio, restriction de la clé HERE.
+- **Prochaine étape** : choisir la 1ʳᵉ correction (conseil : limiter les SMS), chacune dans sa propre branche.
+
+### 2026-11-27 — Correctif : erreur après une réservation rapide / par téléphone (PR #26)
+- **Fait** : l'utilisateur signale une page d'erreur (404) après une « Réservation rapide » dans l'admin (la réservation était quand même enregistrée). Cause : depuis l'espace abonné il y a deux tableaux de bord EasyAdmin ; hors page EasyAdmin, la redirection vers la fiche doit dire lequel (`setDashboard`). Corrigé pour « Réservation rapide » et « Nouvelle réservation (téléphone) » (PR #26, `db96948`, sans migration). Testé en local : les deux ouvrent la fiche. En prod par l'utilisateur : `git pull` + cache vidé. Vérifié en ligne par Claude : accueil 200, pages admin → connexion.
+- **Bloqué** : rien. À faire par l'utilisateur : supprimer les éventuels doublons créés pendant les essais avant correctif. Non testé par Claude en prod (derrière la connexion admin).
+- **Prochaine étape** : adresse d'envoi des e-mails (`noreply@dzencar.fr` chez Infomaniak, puis `MAILER_DSN`) — aujourd'hui aucun e-mail ne part en prod, formulaire de contact compris.
+
+### 2026-11-26 — Mot de passe + français en prod (PR #24) et correctif 403 « Grille de prix » (PR #25)
+- **Fait** : PR #24 fusionnée (`e6ba7fb`). Avant la mise en prod, l'utilisateur signale un 403 sur `dzencar.fr/admin` → « Grille de prix » : le menu admin ne précisait pas le contrôleur et EasyAdmin prenait celui de l'espace abonné (`MesPrixCrudController`, interdit à l'admin). Correctif : `setController(...)` explicite sur « Grille de prix » et « Réservations » (PR #25, `6c84a1b`, sans migration). En prod (par l'utilisateur, un seul bloc de commandes) : sauvegarde, `git pull`, migration `Version20261125161640`, cache vidé ; l'utilisateur a vérifié l'admin. Vérifié en ligne par Claude : `/espace/mot-de-passe-oublie` 200, lien « Mot de passe oublié ? » sur la connexion abonné, accueil 200, `/admin` → connexion.
+- **Bloqué** : aucun e-mail ne part en prod tant que `MAILER_DSN` / `MAILER_FROM` ne sont pas configurés (adresse d'envoi Infomaniak à créer). Non testé : l'erreur 403 n'a pas pu être reproduite en local (la correction est vérifiée en prod par l'utilisateur) ; un vrai téléphone.
+- **Prochaine étape** : configurer l'adresse d'envoi des e-mails (guidé), puis étape 4 (bons et factures des abonnés, D-088).
 
 ### 2026-11-25 — Mot de passe des abonnés + EasyAdmin en français (🧩 Fonctionnalités, `feature/mot-de-passe`)
 - **Fait** : D-108 (« C » : bouton super-admin + lien par e-mail), D-109 (plan). Fiche abonné : bouton « Nouveau mot de passe » (provisoire de 12 caractères, affiché une seule fois). Espace : « Changer mon mot de passe » (menu Mon compte), « Mot de passe oublié ? » sur la connexion (lien 1 h, usage unique, empreinte SHA-256 en base, même message que le compte existe ou non, 3 demandes par heure et par connexion). E-mail HTML + texte via Symfony Mailer (expéditeur `MAILER_FROM`, par défaut `noreply@dzencar.fr`). EasyAdmin en français (`translation.yaml` : `default_locale: fr`) pour l'admin et l'espace (montants affichés avec virgule). **1 migration** (`Version20261125161640`, 2 colonnes vides sur `compte_abonne`). Testé en local : provisoire OK et ancien refusé, changement de mot de passe (mauvais actuel refusé), e-mail visible dans le profiler avec le lien, lien utilisé une fois puis « plus valable », lien expiré refusé, e-mail inconnu = même message, 4ᵉ demande refusée, admin sans mot anglais, enregistrement d'une grille avec virgules inchangé ; 13 tests PHPUnit OK.
@@ -133,6 +160,16 @@
 - **Fait** : plan refait sur le `main` du jour (forfaits, messages et appels étiquetés aussi, ton choix « Oui, tout ») ; entité `Entreprise` (SIMPLICI CAB = n°1) ; `entreprise_id` sur réservations, factures (numéro `FAC-AAAA-0001` par entreprise), société (une fiche par entreprise), forfaits, catégories de messages, appels ; nouvelle **Grille de prix** (prix par entreprise, catégories communes, D-016) ; 4 briques (`EntrepriseCourante`, `ReservationCreator`, `PdfGenerator`, `Tarification`). 7 migrations testées sur une copie de la base (`zencar_fondation`) : aller-retour sans perte (12 tables identiques), 60 prix identiques, parcours public / téléphone / quick-book / bon PDF / facture + PDF / Partager vérifiés, 11 tests PHPUnit. PR #12 ouverte.
 - **Bloqué** : rien. Constatés en passant (déjà là avant) : fiche détail facture en erreur 500 en mode dev (taux de TVA en nombres à virgule) ; route `/reservation/{id}/confirm` déclarée deux fois.
 - **Prochaine étape** : fusionner la PR #12 puis mise en prod (sauvegarde, `git pull`, **7 migrations** juste après) ; dans l'admin, les prix se modifient désormais dans « Grille de prix ». Ensuite : Régulateur (D-021).
+
+### 2026-11-22 — Optimisation Google Ads sur 12 mois (📣 Marketing)
+- **Fait** : calendrier sur 12 mois (137 jours actifs, D-042) ; IP des journaux Infomaniak (aucune à exclure, D-043) ; appels et clics non valides (pas d'enquête, D-044) ; audit et recherches de niche. Dans Google Ads : budget 14,40 → 12,00 €, 3 règles de budget en veille, Vitrolles ajoutée (« Présence »), 7 exclusions hors zone, exclusion « vitrolles » retirée, 0 recommandation appliquée automatiquement (D-045 à D-047). Compte rendu : `docs/marketing/optimisation-ads-2026-11-22.md`.
+- **Bloqué** : tests 7, 8, 9 et Marignane, exclusions « aix » → À trancher (D-049 à D-053). Niveau de qualité des mots-clés non relevé.
+- **Prochaine étape** : bilan J+7 (≈ 29 nov.) ; puis test 6 (mots-clés « numéro ») avec ton « oui » ; bilan J+14 (≈ 6 déc.) avec la commande SSH.
+
+### 2026-11-21 — Traçage des visites : cadrage puis abandon (📣 Marketing)
+- **Fait** : limites RGPD/CNIL expliquées ; D-033 à D-040 tranchées (outil maison anonyme, ville, 13 mois, tableau de bord, tout compter, retirer bannière + GTM, IP des clics Ads 30 j, exclure l'admin), puis **projet abandonné (D-041)** : le but réel (identifier qui clique sur les annonces sans commander) est impossible. Rien codé, rien modifié sur le site.
+- **Bloqué** : rien.
+- **Prochaine étape** : écart « 14 clics Appeler → 7 appels » à lire dans Google Ads › Rapports › Détails des appels.
 
 ### 2026-11-19 — Partager la course et réservation téléphone en prod (🧩 Fonctionnalités)
 - **Fait** : PR #8 (date passée, réservation par téléphone) puis PR #7 (Partager la course + messages) fusionnées dans `main` ; en prod avec la PR #9 Marketing (`f70355a`) : sauvegarde de la base, code déjà à jour, migrations `Version20261117100000` (messages + commission) et `Version20261117140000` (journal des appels) déjà jouées le 2026-11-17, cache vidé. Vérifié en ligne par toi : tout fonctionne.
