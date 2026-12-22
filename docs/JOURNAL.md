@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-23 — Page Taxi : plus de promesse de prix fixe pour le taxi (📣 Marketing, `fix/page-taxi-tarif`)
+- **Fait** : audit #10. Sur `/taxi-marseille`, « Tarif fixe affiché avant réservation — pas de surge pricing » devient « Côté VTC : prix fixe affiché avant réservation » ; la FAQ « Quel est le tarif d'un taxi Marseille aéroport ? » dit maintenant : taxi = compteur aux tarifs officiels, VTC = prix fixe affiché avant confirmation (aussi dans les données lues par Google). Textes validés par l'utilisateur (« Oui, ces textes »). Vérifié en local : page affichée, les 3 blocs de données Google restent valides, plus aucun « surge ».
+- **Bloqué** : rien. Le même fichier a un petit changement non enregistré sur `feature/marketing` (zone Aix-en-Provence), à un autre endroit : pas de conflit attendu.
+- **Prochaine étape** : pousser, PR, mise en prod (`git pull` + cache).
+
 ### 2026-12-23 — Mises à jour des bibliothèques PHP sans risque (🚀 Infra, `chore/maj-bibliotheques`)
 - **Fait** : audit #3, partie sans risque. Symfony 7.2.3 → 7.2.9 (dernier correctif de la 7.2), EasyAdmin 4.24.5 → 4.29.18, dompdf 3.1.5 → 3.1.6, Twig 3.20 → 3.32, plus leurs petites dépendances (Doctrine ORM et DBAL **non** touchés). `composer.json` fixe désormais `platform.php` à 8.2 : Composer ne choisit que des versions qui marchent avec PHP 8.2, le minimum du projet. Failles connues : 163 → 110 (EasyAdmin, dompdf et Twig : 0) ; les 104 restantes du site en ligne sont **toutes dans Symfony 7.2**, qui ne reçoit plus de correctifs → passage à Symfony 7.4 (version longue durée) à faire dans un chantier à part. Testé : 26 tests PHPUnit OK, lints OK, pages publiques 200, admin en local avec un compte de test de la base locale : 43 pages (menus, fiches, « Modifier », « Créer ») sans erreur, bon de commande et factures PDF corrects.
 - **Bloqué** : rien. À vérifier avant la mise en prod : la version de PHP du serveur (`php -v`, doit être 8.2 ou plus).
