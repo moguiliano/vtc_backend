@@ -59,6 +59,11 @@ Ordre conseillé : D-011 (modèle) d'abord, car il conditionne toutes les autres
 
 ## ✅ Tranché
 
+### D-113 — Anciennes réservations « fantômes » en prod — 2026-12-23
+- **Décision** (choix de l'utilisateur : « Ne rien faire ») : les ~78 réservations sans téléphone ni prénom déjà en base restent telles quelles.
+- **Raison** : choix de l'utilisateur ; D-112 empêche d'en créer de nouvelles.
+- **Impact** : aucun. Elles restent visibles dans la liste de l'admin (à filtrer à la main, ou avec la phase 1 « Gestion des réservations »).
+
 ### D-112 — Réservations « fantômes » : créer la réservation à la confirmation — 2026-12-23
 - **Décision** (choix de l'utilisateur : « Créer à la confirmation ») : la réservation en ligne n'est enregistrée qu'au clic final « Confirmer la réservation », après le code SMS. « Voir le récapitulatif » ne fait plus qu'un aperçu (formulaire vérifié, prix recalculé), sans rien enregistrer.
 - **Raison** : environ 1 réservation sur 4 dans l'admin n'avait ni client ni téléphone (audit #7 et #29) : liste polluée, statistiques et conversions Google Ads fausses.
