@@ -31,7 +31,7 @@
 - [ ] Filtres : statut, date de course, véhicule, mode de règlement (aujourd'hui : seulement « Abonné retenu » et « Statut chauffeur »)
 - [ ] Liste allégée et lisible sur téléphone (aujourd'hui 13 colonnes, dont un texte long)
 - [ ] Choix « Véhicule » lus depuis `VehicleCategory` (aujourd'hui 4 choix écrits en dur dans `ReservationCrudController`, contraire à `CLAUDE.md`)
-- [ ] 🔴 Connexion admin : limite de tentatives (`login_throttling`) + `enable_csrf: true` sur le pare-feu `main` (le jeton est envoyé par la page mais pas vérifié)
+- [x] 🔴 Connexion admin : `enable_csrf` (`fix/factures-admin`) + limite de tentatives admin et espace (`fix/securite-anti-abus`, 2026-12-23) — **à mettre en prod**
 - [ ] 🔴 Mettre en prod les corrections de l'audit (branche locale `fix/factures-admin`, commit `842709b`, pas encore sur GitHub)
 
 **Phase 2 — Outil de dispatch (environ 1 semaine)**
@@ -84,11 +84,11 @@
 
 ### 🚀 Infra
 - [x] 🔴 **Confidentialité** (2026-11-16, branche `docs/prod-facturation`, **à mettre en prod**) : bon de commande PDF et page de succès protégés par un jeton secret dans le lien (`?t=…`, `App\Service\ReservationAccess`) ; confirmation (`/reservation/{id}/confirm`) acceptée seulement depuis le navigateur qui a créé la réservation ; l'admin et le régulateur gardent l'accès libre. Les anciens liens sans jeton ne marchent plus (sauf pour l'admin).
-- [ ] Sécurité : le code OTP n'est vérifié que dans le navigateur ; `/confirm` ne vérifie pas côté serveur que le téléphone a été validé → lier la vérification OTP à la réservation
+- [x] Sécurité : code SMS vérifié côté serveur et lié à la réservation, pays limités, 5 codes / heure / IP (`fix/securite-anti-abus`, 2026-12-23, D-110) — **à mettre en prod**
 - [ ] Mettre Git à jour (`brew install git`, version actuelle 2.15 de 2017)
 - [ ] **Aligner la base de prod sur le code** : `doctrine:schema:update --dump-sql` montre 7 retouches (champs NULL/NOT NULL, 2 index sur `verification_code`).
   Vérifier d'abord en local la taille du champ `verification_code.code` (VARCHAR(6) alors que le code OTP est hashé ?), puis écrire une vraie migration.
-- [ ] Sécurité : `/reservation/calculate-trip` renvoie la **commission** et le **net chauffeur** à n'importe quel visiteur → ne renvoyer que le prix total
+- [x] Sécurité : `/reservation/calculate-trip` ne renvoie plus que le prix, 60 calculs / heure / IP (`fix/securite-anti-abus`, 2026-12-23) — **à mettre en prod**
 - [ ] Vérifier que le `.env` local ne pointe pas vers la base de prod (seul `.env.local` doit définir la base locale)
 
 ## ✅ Terminé (récent)

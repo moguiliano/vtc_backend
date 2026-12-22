@@ -11,6 +11,7 @@ use App\Service\PdfGenerator;
 use App\Service\ReservationAccess;
 use App\Service\ReservationCreator;
 use App\Service\SmsNotifier;
+use App\Service\TelephoneVerifie;
 use App\Repository\ForfaitRepository;
 use App\Repository\ReservationRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,6 +19,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Annotation\Route;
 
 #[Route('/reservation')]
@@ -28,6 +30,7 @@ class ReservationController extends AbstractController
         private ReservationAccess $access,
         private ReservationCreator $creator,
         private Tarification $tarification,
+        private TelephoneVerifie $telephoneVerifie,
     ) {}
 
     #[Route('', name: 'reservation_index', methods: ['GET', 'POST'])]
@@ -96,11 +99,29 @@ class ReservationController extends AbstractController
             return new JsonResponse(['ok' => false, 'error' => 'Non autorisé'], 403);
         }
 
+        // Visiteur : le serveur exige un numéro validé par code SMS, et c'est CE numéro qui est enregistré
+        // (le navigateur ne peut plus sauter l'étape ni changer de numéro après coup — audit #2)
+        if (!$bypassOtp) {
+            $verifie = $this->telephoneVerifie->numero();
+            if ($verifie === null) {
+                return new JsonResponse([
+                    'ok'    => false,
+                    'error' => 'Merci de valider votre numéro avec le code reçu par SMS.',
+                ], 403);
+            }
+            $clientPhone = $verifie;
+        }
+
         // Infos client (brique « Créer une réservation »)
         $this->creator->renseignerClient($reservation, $prenom, $clientPhone, $infos, $modeReglement);
         $em->flush();
 
         $smsNotifier->notifyReservation($reservation, $clientPhone);
+
+        // Un code SMS ne sert qu'à une seule réservation
+        if (!$bypassOtp) {
+            $this->telephoneVerifie->oublier();
+        }
 
         return new JsonResponse([
             'ok'       => true,
@@ -127,6 +148,11 @@ class ReservationController extends AbstractController
     #[Route('/quick-book', name: 'reservation_quick_book', methods: ['POST'])]
     public function quickBook(Request $request, ForfaitRepository $forfaitRepo, EntrepriseCourante $entrepriseCourante): JsonResponse
     {
+        // Réservation rapide : réservée à l'équipe (admin, régulateur ; collaborateurs plus tard) — D-111, audit #6
+        if (!$this->isGranted('ROLE_ADMIN') && !$this->isGranted('ROLE_REGULATEUR')) {
+            return new JsonResponse(['error' => 'Réservation rapide réservée à l\'équipe ZenCAR.'], 403);
+        }
+
         $data      = json_decode($request->getContent(), true) ?? [];
         $forfaitId = (int) ($data['forfaitId'] ?? 0);
         $prenom    = trim($data['prenom'] ?? '');
@@ -162,8 +188,13 @@ class ReservationController extends AbstractController
     }
 
     #[Route('/calculate-trip', name: 'reservation_calculate_trip', methods: ['POST'])]
-    public function calculateTrip(Request $request): JsonResponse
+    public function calculateTrip(Request $request, RateLimiterFactory $calculTrajetLimiter): JsonResponse
     {
+        // Chaque calcul appelle HERE Maps (payant) : 60 par heure et par adresse IP (audit #9)
+        if (!$calculTrajetLimiter->create($request->getClientIp() ?? 'inconnue')->consume()->isAccepted()) {
+            return new JsonResponse(['error' => 'Trop de calculs de trajet. Réessayez dans un moment ou appelez-nous au 06 74 03 96 94.'], 429);
+        }
+
         $data    = json_decode($request->getContent(), true);
         $pickup  = $data['pickup'] ?? null;
         $dropoff = $data['dropoff'] ?? null;
@@ -184,10 +215,19 @@ class ReservationController extends AbstractController
             $heure
         );
 
+        // Le public ne voit que le prix : ni commission ni net chauffeur (audit #9)
+        $prixPublics = array_map(
+            static fn (array $p): array => [
+                'prix_total'      => $p['prix_total'],
+                'majoration_nuit' => $p['majoration_nuit'],
+            ],
+            $prixParCategorie,
+        );
+
         return new JsonResponse([
             'distance_km'  => $distanceInfos['distance_km'],
             'duration_min' => $distanceInfos['duration_min'],
-            'prix'         => $prixParCategorie,
+            'prix'         => $prixPublics,
         ]);
     }
 }

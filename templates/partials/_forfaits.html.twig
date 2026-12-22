@@ -1,4 +1,5 @@
 {% if forfaits is defined and forfaits|length > 0 %}
+{% set quick_book_equipe = is_granted('ROLE_ADMIN') or is_granted('ROLE_REGULATEUR') %}
 <section class="zen-section" style="background:#0d1117;">
     <div class="container">
         <h2 class="text-center text-white mb-1 h4">Forfaits VTC</h2>
@@ -19,7 +20,8 @@
                         {{ forfait.prix }} €
                     </div>
                     <div class="mt-3">
-                        {% if forfait.distance is not null %}
+                        {# Réservation rapide : réservée à l'équipe (D-111) ; les visiteurs appellent #}
+                        {% if forfait.distance is not null and quick_book_equipe %}
                         <button type="button" class="btn-zen btn-zen-pill qb-open-modal"
                                 style="font-size:.85rem;padding:8px 20px;"
                                 data-bs-toggle="modal"
@@ -48,7 +50,7 @@
 
 {# Modal réservation rapide — affiché uniquement si au moins un forfait a une distance #}
 {% set has_quick_book = false %}
-{% for f in forfaits %}{% if f.distance is not null %}{% set has_quick_book = true %}{% endif %}{% endfor %}
+{% for f in forfaits %}{% if f.distance is not null and quick_book_equipe %}{% set has_quick_book = true %}{% endif %}{% endfor %}
 
 {% if has_quick_book %}
 <div class="modal fade" id="quickBookModal" tabindex="-1" aria-labelledby="quickBookModalLabel" aria-hidden="true">

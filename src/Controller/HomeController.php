@@ -36,6 +36,7 @@ use App\Service\EntrepriseCourante;
 use App\Service\ReservationCreator;
 use App\Service\Tarification;
 use App\Service\SmsNotifier;
+use App\Service\TelephoneVerifie;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
@@ -46,6 +47,7 @@ final class HomeController extends AbstractController
         private ReservationCreator $creator,
         private Tarification $tarification,
         private EntrepriseCourante $entrepriseCourante,
+        private TelephoneVerifie $telephoneVerifie,
     ) {}
 
     // Route pour la page des services
@@ -77,6 +79,16 @@ final class HomeController extends AbstractController
                 ?? $request->request->get('clientPhone')
                 ?? null;
             $clientPhone = $phoneNormalizer->normalize($clientPhone, 'FR');
+
+            // Sans numéro validé par code SMS côté serveur : ni réservation ni SMS (audit #2)
+            if (!$this->isGranted('ROLE_ADMIN') && !$this->isGranted('ROLE_REGULATEUR')) {
+                if (($verifie = $this->telephoneVerifie->numero()) === null) {
+                    $this->addFlash('error', 'Merci de valider votre numéro avec le code reçu par SMS.');
+                    return $this->redirectToRoute($request->attributes->get('_route'));
+                }
+                $clientPhone = $verifie;
+                $this->telephoneVerifie->oublier();
+            }
 
             $this->creator->enregistrer($reservation);
             $smsNotifier->notifyReservation($reservation, $clientPhone, $prenom);
@@ -233,6 +245,16 @@ final class HomeController extends AbstractController
                 ?? null;
             $clientPhone = $phoneNormalizer->normalize($clientPhone, 'FR');
 
+            // Sans numéro validé par code SMS côté serveur : ni réservation ni SMS (audit #2)
+            if (!$this->isGranted('ROLE_ADMIN') && !$this->isGranted('ROLE_REGULATEUR')) {
+                if (($verifie = $this->telephoneVerifie->numero()) === null) {
+                    $this->addFlash('error', 'Merci de valider votre numéro avec le code reçu par SMS.');
+                    return $this->redirectToRoute($request->attributes->get('_route'));
+                }
+                $clientPhone = $verifie;
+                $this->telephoneVerifie->oublier();
+            }
+
 
             $this->creator->enregistrer($reservation);
             $smsNotifier->notifyReservation($reservation, $clientPhone, $prenom);
@@ -277,33 +299,6 @@ final class HomeController extends AbstractController
         return $this->render('reservation/success.html.twig', [
             'reservation' => $reservation,  // Dans Twig => {{ reservation.id }}, etc.
             'pdf_url'     => $this->access->url('reservation_pdf', $id),
-        ]);
-    }
-
-
-    // ✅ AJOUT : endpoint pour le clic #confirmReservationBtn
-    // Reçoit { prenom, clientPhone } en JSON depuis le front (Tab3 non mappé)
-    #[Route('/reservation/{id}/confirm', name: 'reservation_confirm', methods: ['POST'])]
-    public function confirmReservation(
-        int $id,
-        Request $request,
-        ReservationRepository $repo,
-        SmsNotifier $smsNotifier
-    ): JsonResponse {
-        $reservation = $repo->find($id);
-        if (!$reservation || !($this->access->ownsInSession($id) || $this->access->isAdmin())) {
-            return new JsonResponse(['ok' => false, 'error' => 'Reservation introuvable'], 404);
-        }
-
-        $payload = json_decode($request->getContent() ?: '[]', true) ?? [];
-        $clientPhone = !empty($payload['clientPhone']) ? $payload['clientPhone'] : null;
-        $prenom      = !empty($payload['prenom']) ? $payload['prenom'] : null;
-
-        $smsNotifier->notifyReservation($reservation, $clientPhone, $prenom);
-
-        return new JsonResponse([
-            'ok' => true,
-            'redirect' => $this->access->url('reservation_success_with_id', $reservation->getId())
         ]);
     }
 }
