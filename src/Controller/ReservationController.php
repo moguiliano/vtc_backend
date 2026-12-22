@@ -8,6 +8,7 @@ use App\Service\EntrepriseCourante;
 use App\Service\HereMapsService;
 use App\Service\Tarification;
 use App\Service\PdfGenerator;
+use App\Service\RecalculPrix;
 use App\Service\ReservationAccess;
 use App\Service\ReservationCreator;
 use App\Service\SmsNotifier;
@@ -31,6 +32,7 @@ class ReservationController extends AbstractController
         private ReservationCreator $creator,
         private Tarification $tarification,
         private TelephoneVerifie $telephoneVerifie,
+        private RecalculPrix $recalculPrix,
     ) {}
 
     #[Route('', name: 'reservation_index', methods: ['GET', 'POST'])]
@@ -46,15 +48,26 @@ class ReservationController extends AbstractController
                 $form->get('heureDepart')->getData(),
             ));
 
+            // Le serveur refait le calcul : prix, distance et durée envoyés par le navigateur sont ignorés (audit #1)
+            if ($erreur = $this->recalculPrix->appliquer($reservation)) {
+                if ($request->isXmlHttpRequest()) {
+                    return new JsonResponse(['error' => $erreur], 400);
+                }
+                $this->addFlash('error', $erreur);
+                return $this->redirectToRoute('reservation_index');
+            }
+
             $this->creator->enregistrer($reservation);
             $this->access->grant($reservation->getId());
 
-            // Appel AJAX depuis reservation.js → retourner juste l'ID
+            // Appel AJAX depuis reservation.js → l'ID, et le prix du serveur pour le récapitulatif
             if ($request->isXmlHttpRequest()) {
-                if (!$reservation->getTypeVehicule()) {
-                    return new JsonResponse(['error' => 'Merci de sélectionner un type de véhicule.'], 400);
-                }
-                return new JsonResponse(['id' => $reservation->getId()]);
+                return new JsonResponse([
+                    'id'          => $reservation->getId(),
+                    'prix'        => $reservation->getPrix(),
+                    'distance_km' => $reservation->getDistance(),
+                    'duree_min'   => $reservation->getDuree(),
+                ]);
             }
 
             // Appel normal (fallback) → re-render avec tab3

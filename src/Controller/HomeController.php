@@ -37,6 +37,7 @@ use App\Service\ReservationCreator;
 use App\Service\Tarification;
 use App\Service\SmsNotifier;
 use App\Service\TelephoneVerifie;
+use App\Service\RecalculPrix;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
@@ -48,6 +49,7 @@ final class HomeController extends AbstractController
         private Tarification $tarification,
         private EntrepriseCourante $entrepriseCourante,
         private TelephoneVerifie $telephoneVerifie,
+        private RecalculPrix $recalculPrix,
     ) {}
 
     // Route pour la page des services
@@ -88,6 +90,12 @@ final class HomeController extends AbstractController
                 }
                 $clientPhone = $verifie;
                 $this->telephoneVerifie->oublier();
+            }
+
+            // Prix recalculé par le serveur (audit #1)
+            if ($erreur = $this->recalculPrix->appliquer($reservation)) {
+                $this->addFlash('error', $erreur);
+                return $this->redirectToRoute($request->attributes->get('_route'));
             }
 
             $this->creator->enregistrer($reservation);
@@ -255,6 +263,12 @@ final class HomeController extends AbstractController
                 $this->telephoneVerifie->oublier();
             }
 
+
+            // Prix recalculé par le serveur (audit #1)
+            if ($erreur = $this->recalculPrix->appliquer($reservation)) {
+                $this->addFlash('error', $erreur);
+                return $this->redirectToRoute($request->attributes->get('_route'));
+            }
 
             $this->creator->enregistrer($reservation);
             $smsNotifier->notifyReservation($reservation, $clientPhone, $prenom);
