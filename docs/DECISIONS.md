@@ -59,6 +59,11 @@ Ordre conseillé : D-011 (modèle) d'abord, car il conditionne toutes les autres
 
 ## ✅ Tranché
 
+### D-112 — Réservations « fantômes » : créer la réservation à la confirmation — 2026-12-23
+- **Décision** (choix de l'utilisateur : « Créer à la confirmation ») : la réservation en ligne n'est enregistrée qu'au clic final « Confirmer la réservation », après le code SMS. « Voir le récapitulatif » ne fait plus qu'un aperçu (formulaire vérifié, prix recalculé), sans rien enregistrer.
+- **Raison** : environ 1 réservation sur 4 dans l'admin n'avait ni client ni téléphone (audit #7 et #29) : liste polluée, statistiques et conversions Google Ads fausses.
+- **Impact** : branche `fix/reservations-fantomes` (`/reservation/confirmer` remplace `/reservation/{id}/confirm`). Les fantômes déjà en base restent : leur suppression est un choix à part.
+
 ### D-111 — Réservation rapide : réservée à l'équipe — 2026-12-23
 - **Décision** (mots de l'utilisateur : « réservation rapide est uniquement dédiée aux admins, régulateurs et collaborateurs ») : le bouton « Réserver maintenant » des forfaits et l'adresse `/reservation/quick-book` ne servent qu'aux comptes connectés admin et régulateur. Les visiteurs voient le bouton « Appeler ».
 - **Raison** : aujourd'hui n'importe qui pouvait créer une réservation confirmée avec un nom et un numéro inventés (audit #6).

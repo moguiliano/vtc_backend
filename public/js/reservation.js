@@ -258,36 +258,30 @@
             return;
           }
 
-          // 💾 Sauvegarde AJAX de la réservation pour obtenir l’ID
+          // 🔎 Aperçu côté serveur : vérifie le formulaire et recalcule le prix, SANS enregistrer
+          // (la réservation n'est créée qu'au clic « Confirmer », après le code SMS — D-112)
           try {
             const formData = new FormData(formEl);
-            const saveResp = await fetch("/reservation", {
+            const resp = await fetch("/reservation", {
               method: "POST",
               headers: { "X-Requested-With": "XMLHttpRequest" },
               body: formData,
             });
-            const saved = await saveResp.json();
-            if (!saveResp.ok || saved.error) {
-              alert(saved.error || "Erreur lors de la création de la réservation. Veuillez réessayer.");
+            const apercu = await resp.json();
+            if (!resp.ok || apercu.error) {
+              alert(apercu.error || "Erreur lors de la vérification de la réservation. Veuillez réessayer.");
               return;
             }
-            if (saved.id) {
-              const confirmBtn = document.getElementById("confirmReservationBtn");
-              if (confirmBtn) confirmBtn.dataset.reservationId = String(saved.id);
-              // Prix recalculé par le serveur : c'est celui-ci qui est enregistré, on l'affiche (audit #1)
-              if (typeof saved.prix === "number") {
-                const nuit = ti?.prix?.[type]?.majoration_nuit;
-                set("recap_prix_selected", `${saved.prix.toFixed(2)} €${nuit ? " ✦ tarif nuit" : ""}`);
-              }
-              if (typeof saved.distance_km === "number") set("recap_distance", `${saved.distance_km.toFixed(2)} km`);
-              if (typeof saved.duree_min === "number") set("recap_duree", `${Math.round(saved.duree_min)} min`);
-            } else {
-              alert("Erreur : impossible de créer la réservation.");
-              return;
+            // Prix recalculé par le serveur : c'est celui-ci qui sera enregistré, on l'affiche (audit #1)
+            if (typeof apercu.prix === "number") {
+              const nuit = ti?.prix?.[type]?.majoration_nuit;
+              set("recap_prix_selected", `${apercu.prix.toFixed(2)} €${nuit ? " ✦ tarif nuit" : ""}`);
             }
+            if (typeof apercu.distance_km === "number") set("recap_distance", `${apercu.distance_km.toFixed(2)} km`);
+            if (typeof apercu.duree_min === "number") set("recap_duree", `${Math.round(apercu.duree_min)} min`);
           } catch (err) {
-            console.error("Impossible de sauvegarder la réservation :", err);
-            alert("Erreur réseau lors de la création de la réservation.");
+            console.error("Impossible de vérifier la réservation :", err);
+            alert("Erreur réseau lors de la vérification de la réservation.");
             return;
           }
 

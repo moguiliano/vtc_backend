@@ -73,7 +73,6 @@
 				type="button"
 				class="btn btn-success mt-2 w-100"
 				style="padding:13px;font-size:1rem;font-weight:700;border-radius:50px;"
-				data-reservation-id="{{ reservation is defined and reservation ? reservation.id : '' }}"
 				data-bypass-otp="{{ bypass_otp ? '1' : '0' }}"
 				{% if not bypass_otp %}disabled{% endif %}>
 			✅ Confirmer la réservation
@@ -130,14 +129,7 @@ document.addEventListener('DOMContentLoaded', function () {
 	btn.addEventListener('click', async (e) => {
 		e.preventDefault();
 
-		// resId lu au moment du clic (peut avoir été injecté par le AJAX de nextRecapBtn)
-		const resId     = btn.dataset.reservationId || '';
 		const bypassOtp = btn.dataset.bypassOtp === '1';
-
-		if (!resId) {
-			alert('La réservation n\'est pas encore créée. Veuillez revenir à l\'étape précédente.');
-			return;
-		}
 
 		const prenom        = (document.getElementById('prenom')?.value || '').trim();
 		const clientPhone   = getFullPhone();
@@ -151,10 +143,17 @@ document.addEventListener('DOMContentLoaded', function () {
 		btn.textContent = '⏳ Confirmation…';
 
 		try {
-			const resp = await fetch(`/reservation/${resId}/confirm`, {
+			// La réservation est créée maintenant, avec tout le formulaire (D-112)
+			const formData = new FormData(btn.closest('form') || document.querySelector('form'));
+			formData.set('prenom', prenom);
+			formData.set('clientPhone', clientPhone || '');
+			formData.set('informationsComplementaires', informationsComplementaires);
+			formData.set('modeReglement', modeReglement);
+			formData.set('bypassOtp', bypassOtp ? '1' : '0');
+			const resp = await fetch('/reservation/confirmer', {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-				body: JSON.stringify({ prenom, clientPhone, informationsComplementaires, modeReglement, bypassOtp }),
+				headers: { 'X-Requested-With': 'XMLHttpRequest' },
+				body: formData,
 			});
 			const data = await resp.json();
 			if (data.ok && data.redirect) {
