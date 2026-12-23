@@ -6,7 +6,7 @@
 
 {% block content_title %}
     Partager la course n°{{ reservation.id }}
-    {% if statut %}<span class="badge badge-{{ statut.badgeColor }} bg-{{ statut.badgeColor }} ms-2" style="font-size:.8rem;vertical-align:middle;">{{ statut.label }}</span>{% endif %}
+    {% if statut %}<span class="badge text-bg-{{ statut.badgeColor }} ms-2" style="font-size:.8rem;vertical-align:middle;">{{ statut.label }}</span>{% endif %}
 {% endblock %}
 
 {% block page_actions %}
@@ -122,7 +122,7 @@
                     {% endif %}
                     {% if reservation.abonneRetenu %}
                         <div class="w-100">Statut du chauffeur :
-                            {% if reservation.statutChauffeur %}<span class="badge bg-{{ reservation.statutChauffeur.badge }}">{{ reservation.statutChauffeur.label }}</span>
+                            {% if reservation.statutChauffeur %}<span class="badge text-bg-{{ reservation.statutChauffeur.badge }}">{{ reservation.statutChauffeur.label }}</span>
                                 <small class="text-muted">le {{ reservation.statutChauffeurLe|date('d/m/Y H:i') }}</small>
                             {% else %}<span class="badge bg-warning text-dark">Proposée, pas encore de réponse</span>{% endif %}
                         </div>
