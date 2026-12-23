@@ -18,6 +18,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Routing\Annotation\Route;
 
 class ContactCrudController extends AbstractCrudController
@@ -25,7 +27,16 @@ class ContactCrudController extends AbstractCrudController
     public function __construct(
         private EntityManagerInterface $em,
         private ContactRepository $contactRepo,
+        private CsrfTokenManagerInterface $csrf,
     ) {}
+
+    /** Lien « Marquer lu / non lu » avec un jeton : un simple lien piégé ne peut plus modifier la base (audit #5). */
+    private function toggleUrl(Contact $c, int $value): string
+    {
+        $token = $this->csrf->getToken('contact-lu-' . $c->getId())->getValue();
+
+        return '/admin/contact/toggle-read/' . $c->getId() . '/' . $value . '?_token=' . urlencode($token);
+    }
 
     public static function getEntityFqcn(): string
     {
@@ -44,11 +55,11 @@ class ContactCrudController extends AbstractCrudController
     public function configureActions(Actions $actions): Actions
     {
         $markRead = Action::new('markRead', 'Marquer lu', 'fa fa-envelope-open')
-            ->linkToUrl(fn(Contact $c) => '/admin/contact/toggle-read/' . $c->getId() . '/1')
+            ->linkToUrl(fn(Contact $c) => $this->toggleUrl($c, 1))
             ->displayIf(fn(Contact $c) => !$c->isRead());
 
         $markUnread = Action::new('markUnread', 'Marquer non lu', 'fa fa-envelope')
-            ->linkToUrl(fn(Contact $c) => '/admin/contact/toggle-read/' . $c->getId() . '/0')
+            ->linkToUrl(fn(Contact $c) => $this->toggleUrl($c, 0))
             ->displayIf(fn(Contact $c) => $c->isRead());
 
         return $actions
@@ -83,10 +94,10 @@ class ContactCrudController extends AbstractCrudController
     }
 
     #[Route('/admin/contact/toggle-read/{id}/{value}', name: 'admin_contact_toggle_read')]
-    public function toggleRead(int $id, int $value): RedirectResponse
+    public function toggleRead(int $id, int $value, Request $request): RedirectResponse
     {
         $contact = $this->contactRepo->find($id);
-        if ($contact) {
+        if ($contact && $this->isCsrfTokenValid('contact-lu-' . $id, (string) $request->query->get('_token'))) {
             $contact->setIsRead((bool) $value);
             $this->em->flush();
         }

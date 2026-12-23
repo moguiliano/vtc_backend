@@ -10,6 +10,9 @@ parameters:
   otp.ttl_minutes:      5
   otp.antispam_seconds: 60
   otp.max_attempts:     5
+  # Pays vers lesquels le site envoie un code SMS (D-110) : France + voisins.
+  # Un autre indicatif = message « appelez-nous » (anti-fraude aux SMS surtaxés, audit #2).
+  otp.indicatifs_autorises: ['+33', '+32', '+41', '+352', '+377', '+39', '+34', '+49', '+44', '+31']
   pricing.commission_percent:      20.0
   pricing.night_surcharge_percent: 20.0
   pricing.night_start_hour:        23
@@ -62,6 +65,7 @@ services:
       $ttlMinutes:      '%otp.ttl_minutes%'
       $antispamSeconds: '%otp.antispam_seconds%'
       $maxAttempts:     '%otp.max_attempts%'
+      $indicatifsAutorises: '%otp.indicatifs_autorises%'
 
   # --- 3) (Optionnel) Ton wrapper TwilioService, si tu l'utilises ailleurs ---
   App\Service\TwilioService:
