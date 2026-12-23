@@ -8,16 +8,18 @@ use App\Service\EntrepriseCourante;
 use App\Service\HereMapsService;
 use App\Service\Tarification;
 use App\Service\PdfGenerator;
+use App\Service\RecalculPrix;
 use App\Service\ReservationAccess;
 use App\Service\ReservationCreator;
 use App\Service\SmsNotifier;
+use App\Service\TelephoneVerifie;
 use App\Repository\ForfaitRepository;
 use App\Repository\ReservationRepository;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Annotation\Route;
 
 #[Route('/reservation')]
@@ -28,8 +30,15 @@ class ReservationController extends AbstractController
         private ReservationAccess $access,
         private ReservationCreator $creator,
         private Tarification $tarification,
+        private TelephoneVerifie $telephoneVerifie,
+        private RecalculPrix $recalculPrix,
     ) {}
 
+    /**
+     * GET : ancienne page de réservation. POST (AJAX, bouton « Voir le récapitulatif ») : APERÇU seulement.
+     * Le serveur vérifie le formulaire et recalcule le prix, mais n'enregistre RIEN (D-112 : plus de
+     * réservations « fantômes ») : la réservation n'est créée qu'à la confirmation, après le code SMS.
+     */
     #[Route('', name: 'reservation_index', methods: ['GET', 'POST'])]
     public function index(Request $request): Response
     {
@@ -37,30 +46,29 @@ class ReservationController extends AbstractController
         $form = $this->createForm(ReservationType::class, $reservation);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
+        if ($form->isSubmitted()) {
+            if (!$request->isXmlHttpRequest()) {
+                return $this->redirectToRoute('app_home');
+            }
+            if (!$form->isValid()) {
+                return new JsonResponse(['error' => self::premiereErreur($form)], 400);
+            }
+
             $reservation->setDateHeureDepart(ReservationCreator::fusionnerDateHeure(
                 $form->get('dateDepart')->getData(),
                 $form->get('heureDepart')->getData(),
             ));
 
-            $this->creator->enregistrer($reservation);
-            $this->access->grant($reservation->getId());
-
-            // Appel AJAX depuis reservation.js → retourner juste l'ID
-            if ($request->isXmlHttpRequest()) {
-                if (!$reservation->getTypeVehicule()) {
-                    return new JsonResponse(['error' => 'Merci de sélectionner un type de véhicule.'], 400);
-                }
-                return new JsonResponse(['id' => $reservation->getId()]);
+            // Le serveur refait le calcul : prix, distance et durée envoyés par le navigateur sont ignorés (audit #1)
+            if ($erreur = $this->recalculPrix->appliquer($reservation)) {
+                return new JsonResponse(['error' => $erreur], 400);
             }
 
-            // Appel normal (fallback) → re-render avec tab3
-            return $this->render('reservation/index.html.twig', [
-                'form'         => $form->createView(),
-                'here_api_key' => $this->getParameter('here_api_key'),
-                'vehicles'     => $this->tarification->categoriesProposees(),
-                'reservation'  => $reservation,
-                'show_tab3'    => true,
+            return new JsonResponse([
+                'apercu'      => true,
+                'prix'        => $reservation->getPrix(),
+                'distance_km' => $reservation->getDistance(),
+                'duree_min'   => $reservation->getDuree(),
             ]);
         }
 
@@ -71,41 +79,82 @@ class ReservationController extends AbstractController
         ]);
     }
 
-    #[Route('/{id}/confirm', name: 'reservation_confirm', methods: ['POST'])]
-    public function confirmReservation(
-        int $id,
-        Request $request,
-        ReservationRepository $repo,
-        EntityManagerInterface $em,
-        SmsNotifier $smsNotifier
-    ): JsonResponse {
-        $reservation = $repo->find($id);
-        if (!$reservation || !($this->access->ownsInSession($id) || $this->access->isAdmin())) {
-            return new JsonResponse(['ok' => false, 'error' => 'Reservation introuvable'], 404);
+    /**
+     * Bouton « Confirmer la réservation » (onglet 3) : c'est ICI que la réservation est créée (D-112).
+     * Reçoit tout le formulaire + prénom, infos, règlement. Visiteur : numéro validé par code SMS exigé.
+     */
+    #[Route('/confirmer', name: 'reservation_confirmer', methods: ['POST'])]
+    public function confirmer(Request $request, SmsNotifier $smsNotifier): JsonResponse
+    {
+        $reservation = new Reservation();
+        $form = $this->createForm(ReservationType::class, $reservation);
+        $form->handleRequest($request);
+
+        if (!$form->isSubmitted() || !$form->isValid()) {
+            return new JsonResponse(['ok' => false, 'error' => $form->isSubmitted() ? self::premiereErreur($form) : 'Formulaire incomplet.'], 400);
         }
 
-        $payload     = json_decode($request->getContent() ?: '[]', true) ?? [];
-        $clientPhone = $payload['clientPhone'] ?? null;
-        $prenom      = $payload['prenom'] ?? null;
-        $infos       = $payload['informationsComplementaires'] ?? null;
-        $modeReglement = $payload['modeReglement'] ?? null;
-        $bypassOtp   = (bool) ($payload['bypassOtp'] ?? false);
-
-        // OTP bypass: only allowed for authenticated ROLE_ADMIN or ROLE_REGULATEUR
+        $bypassOtp = $request->request->getBoolean('bypassOtp');
+        // Passage sans code : seulement pour l'admin et le régulateur connectés
         if ($bypassOtp && !$this->isGranted('ROLE_ADMIN') && !$this->isGranted('ROLE_REGULATEUR')) {
             return new JsonResponse(['ok' => false, 'error' => 'Non autorisé'], 403);
         }
 
-        // Infos client (brique « Créer une réservation »)
-        $this->creator->renseignerClient($reservation, $prenom, $clientPhone, $infos, $modeReglement);
-        $em->flush();
+        $clientPhone = trim((string) $request->request->get('clientPhone', '')) ?: null;
+
+        // Visiteur : le serveur exige un numéro validé par code SMS, et c'est CE numéro qui est enregistré (audit #2)
+        if (!$bypassOtp) {
+            $verifie = $this->telephoneVerifie->numero();
+            if ($verifie === null) {
+                return new JsonResponse([
+                    'ok'    => false,
+                    'error' => 'Merci de valider votre numéro avec le code reçu par SMS.',
+                ], 403);
+            }
+            $clientPhone = $verifie;
+        }
+
+        $reservation->setDateHeureDepart(ReservationCreator::fusionnerDateHeure(
+            $form->get('dateDepart')->getData(),
+            $form->get('heureDepart')->getData(),
+        ));
+
+        // Prix recalculé par le serveur (audit #1)
+        if ($erreur = $this->recalculPrix->appliquer($reservation)) {
+            return new JsonResponse(['ok' => false, 'error' => $erreur], 400);
+        }
+
+        // Infos client (brique « Créer une réservation »), puis création
+        $this->creator->renseignerClient(
+            $reservation,
+            trim((string) $request->request->get('prenom', '')),
+            $clientPhone,
+            trim((string) $request->request->get('informationsComplementaires', '')),
+            $request->request->get('modeReglement'),
+        );
+        $this->creator->enregistrer($reservation);
+        $this->access->grant($reservation->getId());
 
         $smsNotifier->notifyReservation($reservation, $clientPhone);
+
+        // Un code SMS ne sert qu'à une seule réservation
+        if (!$bypassOtp) {
+            $this->telephoneVerifie->oublier();
+        }
 
         return new JsonResponse([
             'ok'       => true,
             'redirect' => $this->access->url('reservation_success', $reservation->getId()),
         ]);
+    }
+
+    private static function premiereErreur(\Symfony\Component\Form\FormInterface $form): string
+    {
+        foreach ($form->getErrors(true) as $erreur) {
+            return $erreur->getMessage();
+        }
+
+        return 'Formulaire incomplet.';
     }
 
     #[Route('/{id}/success', name: 'reservation_success', methods: ['GET'])]
@@ -127,6 +176,11 @@ class ReservationController extends AbstractController
     #[Route('/quick-book', name: 'reservation_quick_book', methods: ['POST'])]
     public function quickBook(Request $request, ForfaitRepository $forfaitRepo, EntrepriseCourante $entrepriseCourante): JsonResponse
     {
+        // Réservation rapide : réservée à l'équipe (admin, régulateur ; collaborateurs plus tard) — D-111, audit #6
+        if (!$this->isGranted('ROLE_ADMIN') && !$this->isGranted('ROLE_REGULATEUR')) {
+            return new JsonResponse(['error' => 'Réservation rapide réservée à l\'équipe ZenCAR.'], 403);
+        }
+
         $data      = json_decode($request->getContent(), true) ?? [];
         $forfaitId = (int) ($data['forfaitId'] ?? 0);
         $prenom    = trim($data['prenom'] ?? '');
@@ -162,8 +216,13 @@ class ReservationController extends AbstractController
     }
 
     #[Route('/calculate-trip', name: 'reservation_calculate_trip', methods: ['POST'])]
-    public function calculateTrip(Request $request): JsonResponse
+    public function calculateTrip(Request $request, RateLimiterFactory $calculTrajetLimiter): JsonResponse
     {
+        // Chaque calcul appelle HERE Maps (payant) : 60 par heure et par adresse IP (audit #9)
+        if (!$calculTrajetLimiter->create($request->getClientIp() ?? 'inconnue')->consume()->isAccepted()) {
+            return new JsonResponse(['error' => 'Trop de calculs de trajet. Réessayez dans un moment ou appelez-nous au 06 74 03 96 94.'], 429);
+        }
+
         $data    = json_decode($request->getContent(), true);
         $pickup  = $data['pickup'] ?? null;
         $dropoff = $data['dropoff'] ?? null;
@@ -184,10 +243,19 @@ class ReservationController extends AbstractController
             $heure
         );
 
+        // Le public ne voit que le prix : ni commission ni net chauffeur (audit #9)
+        $prixPublics = array_map(
+            static fn (array $p): array => [
+                'prix_total'      => $p['prix_total'],
+                'majoration_nuit' => $p['majoration_nuit'],
+            ],
+            $prixParCategorie,
+        );
+
         return new JsonResponse([
             'distance_km'  => $distanceInfos['distance_km'],
             'duration_min' => $distanceInfos['duration_min'],
-            'prix'         => $prixParCategorie,
+            'prix'         => $prixPublics,
         ]);
     }
 }

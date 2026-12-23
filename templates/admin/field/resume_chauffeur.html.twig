@@ -2,6 +2,6 @@
 {% set r = entity.instance %}
 {% if r.abonneRetenu %}
     {{ r.abonneRetenu.nom }}
-    {% if r.statutChauffeur %}<span class="badge bg-{{ r.statutChauffeur.badge }}">{{ r.statutChauffeur.value == 'retire' ? '⚠ ' : '' }}{{ r.statutChauffeur.label }}</span>
+    {% if r.statutChauffeur %}<span class="badge text-bg-{{ r.statutChauffeur.badge }}">{{ r.statutChauffeur.value == 'retire' ? '⚠ ' : '' }}{{ r.statutChauffeur.label }}</span>
     {% else %}<span class="badge bg-warning text-dark">Proposée</span>{% endif %}
 {% endif %}

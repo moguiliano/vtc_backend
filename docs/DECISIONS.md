@@ -59,6 +59,26 @@ Ordre conseillé : D-011 (modèle) d'abord, car il conditionne toutes les autres
 
 ## ✅ Tranché
 
+### D-113 — Anciennes réservations « fantômes » en prod — 2026-12-23
+- **Décision** (choix de l'utilisateur : « Ne rien faire ») : les ~78 réservations sans téléphone ni prénom déjà en base restent telles quelles.
+- **Raison** : choix de l'utilisateur ; D-112 empêche d'en créer de nouvelles.
+- **Impact** : aucun. Elles restent visibles dans la liste de l'admin (à filtrer à la main, ou avec la phase 1 « Gestion des réservations »).
+
+### D-112 — Réservations « fantômes » : créer la réservation à la confirmation — 2026-12-23
+- **Décision** (choix de l'utilisateur : « Créer à la confirmation ») : la réservation en ligne n'est enregistrée qu'au clic final « Confirmer la réservation », après le code SMS. « Voir le récapitulatif » ne fait plus qu'un aperçu (formulaire vérifié, prix recalculé), sans rien enregistrer.
+- **Raison** : environ 1 réservation sur 4 dans l'admin n'avait ni client ni téléphone (audit #7 et #29) : liste polluée, statistiques et conversions Google Ads fausses.
+- **Impact** : branche `fix/reservations-fantomes` (`/reservation/confirmer` remplace `/reservation/{id}/confirm`). Les fantômes déjà en base restent : leur suppression est un choix à part.
+
+### D-111 — Réservation rapide : réservée à l'équipe — 2026-12-23
+- **Décision** (mots de l'utilisateur : « réservation rapide est uniquement dédiée aux admins, régulateurs et collaborateurs ») : le bouton « Réserver maintenant » des forfaits et l'adresse `/reservation/quick-book` ne servent qu'aux comptes connectés admin et régulateur. Les visiteurs voient le bouton « Appeler ».
+- **Raison** : aujourd'hui n'importe qui pouvait créer une réservation confirmée avec un nom et un numéro inventés (audit #6).
+- **Impact** : branche `fix/securite-anti-abus`. Les collaborateurs seront ajoutés avec leur chantier (D-018, D-019).
+
+### D-110 — Pays autorisés pour les codes SMS — 2026-12-23
+- **Décision** (choix de l'utilisateur : « France + voisins ») : le site n'envoie un code SMS que vers la France (+33), la Belgique, la Suisse, le Luxembourg, Monaco, l'Italie, l'Espagne, l'Allemagne, le Royaume-Uni et les Pays-Bas. Un autre pays affiche « appelez-nous au 06 74 03 96 94 ».
+- **Raison** : bloquer la fraude aux SMS surtaxés payée par le compte Twilio (audit #2), sans gêner les touristes des pays proches.
+- **Impact** : liste dans `config/services.yaml` (`otp.indicatifs_autorises`). À faire en plus par l'utilisateur : la même limite dans Twilio (« Geo permissions »).
+
 ### D-109 — Plan « mot de passe » et EasyAdmin en français — 2026-11-25
 - **Décision** (mot de l'utilisateur : « Ok ») : bouton « Nouveau mot de passe » (provisoire affiché une seule fois) dans la fiche abonné ; page « Changer mon mot de passe » dans l'espace ; « Mot de passe oublié ? » par e-mail (lien 1 h, usage unique, message identique que le compte existe ou non, limite par heure, lien brouillé en base) ; EasyAdmin en français pour l'admin et l'espace.
 - **Raison** : indispensable avant les premiers vrais abonnés.
