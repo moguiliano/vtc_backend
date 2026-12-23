@@ -31,9 +31,11 @@ class ChangePasswordController extends AbstractController
             $new      = $request->request->get('new_password');
             $confirm  = $request->request->get('confirm_password');
 
-            if (!$hasher->isPasswordValid($admin, $current)) {
+            if (!$this->isCsrfTokenValid('change_password', (string) $request->request->get('_csrf_token'))) {
+                $error = 'La page a expiré. Merci de réessayer.'; // jeton CSRF (audit #5)
+            } elseif (!$hasher->isPasswordValid($admin, (string) $current)) {
                 $error = 'Mot de passe actuel incorrect.';
-            } elseif (strlen($new) < 8) {
+            } elseif (strlen((string) $new) < 8) {
                 $error = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
             } elseif ($new !== $confirm) {
                 $error = 'Les deux mots de passe ne correspondent pas.';
