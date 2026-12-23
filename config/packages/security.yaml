@@ -44,6 +44,10 @@ security:
                 check_path: espace_connexion
                 default_target_path: espace_accueil
                 enable_csrf: true
+            # 5 essais ratés par 15 min (par e-mail + adresse IP), puis refus (audit #4)
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
             logout:
                 path: espace_deconnexion
                 target: espace_connexion
@@ -55,6 +59,11 @@ security:
                 check_path: app_login
                 default_target_path: admin
                 always_use_default_target_path: false
+                enable_csrf: true # le jeton de la page de connexion est vérifié (audit #5)
+            # 5 essais ratés par 15 min (par e-mail + adresse IP), puis refus (audit #4)
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
             logout:
                 path: app_logout
                 target: app_login

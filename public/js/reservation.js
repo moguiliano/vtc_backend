@@ -274,6 +274,13 @@
             if (saved.id) {
               const confirmBtn = document.getElementById("confirmReservationBtn");
               if (confirmBtn) confirmBtn.dataset.reservationId = String(saved.id);
+              // Prix recalculé par le serveur : c'est celui-ci qui est enregistré, on l'affiche (audit #1)
+              if (typeof saved.prix === "number") {
+                const nuit = ti?.prix?.[type]?.majoration_nuit;
+                set("recap_prix_selected", `${saved.prix.toFixed(2)} €${nuit ? " ✦ tarif nuit" : ""}`);
+              }
+              if (typeof saved.distance_km === "number") set("recap_distance", `${saved.distance_km.toFixed(2)} km`);
+              if (typeof saved.duree_min === "number") set("recap_duree", `${Math.round(saved.duree_min)} min`);
             } else {
               alert("Erreur : impossible de créer la réservation.");
               return;

@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
 					otpField.classList.remove('d-none');
 					otpFeedback.innerText = '📲 Code envoyé par SMS. Saisissez-le ci-dessous.';
 				} else {
-					otpFeedback.innerText = '❌ Erreur lors de l\'envoi du code.';
+					otpFeedback.innerText = '❌ ' + (data.message || 'Erreur lors de l\'envoi du code.');
 				}
 			}).catch(() => { otpFeedback.innerText = '❌ Erreur réseau.'; });
 		});

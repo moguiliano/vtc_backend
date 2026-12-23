@@ -106,6 +106,12 @@ class Facture implements AppartientAEntreprise
     public function getReservation(): ?Reservation { return $this->reservation; }
     public function setReservation(?Reservation $reservation): static { $this->reservation = $reservation; return $this; }
 
+    /** Texte « Réservation liée » de la fiche admin : « #617 » ou « — » (audit #28). */
+    public function getReservationLibelle(): string
+    {
+        return $this->reservation?->getId() ? '#' . $this->reservation->getId() : '—';
+    }
+
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 
     public function getMontantHt(): float

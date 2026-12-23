@@ -29,7 +29,9 @@ class QuickBookController extends AbstractController
         $forfaits   = $this->forfaitRepo->findBy(['actif' => true, 'entreprise' => $entreprise], ['ordre' => 'ASC']);
         $error    = null;
 
-        if ($request->isMethod('POST')) {
+        if ($request->isMethod('POST') && !$this->isCsrfTokenValid('quick_book', (string) $request->request->get('_token'))) {
+            $error = 'La page a expiré. Merci de réessayer.'; // jeton CSRF (audit #5)
+        } elseif ($request->isMethod('POST')) {
             $forfaitId = (int) $request->request->get('forfaitId');
             $prenom    = trim($request->request->get('prenom', ''));
             $phone     = trim($request->request->get('telephone', ''));

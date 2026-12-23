@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\VerificationCode;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 class OtpService
 {
@@ -13,7 +14,28 @@ class OtpService
         private int $ttlMinutes = 5,
         private int $antispamSeconds = 60,
         private int $maxAttempts = 5,
+        /** @var string[] indicatifs autorisés (ex. '+33'), vide = tous (D-110) */
+        private array $indicatifsAutorises = [],
+        private ?LoggerInterface $logger = null,
     ) {}
+
+    /**
+     * Le numéro (E.164) appartient-il à un pays autorisé pour l'envoi de codes SMS ? (D-110, audit #2)
+     * Les indicatifs internationaux ne se chevauchent pas : un simple « commence par » suffit.
+     */
+    public function indicatifAutorise(string $phoneE164): bool
+    {
+        if ($this->indicatifsAutorises === []) {
+            return true;
+        }
+        foreach ($this->indicatifsAutorises as $indicatif) {
+            if (str_starts_with($phoneE164, $indicatif)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Génère, stocke et envoie un code OTP.
@@ -21,6 +43,10 @@ class OtpService
      */
     public function sendOtp(string $phone): array
     {
+        if (!$this->indicatifAutorise($phone)) {
+            return ['status' => 'country'];
+        }
+
         try {
             $repo = $this->em->getRepository(VerificationCode::class);
             $existing = $repo->findOneBy(['phoneNumber' => $phone, 'isVerified' => false], ['createdAt' => 'DESC']);
@@ -63,7 +89,9 @@ class OtpService
 
             return ['status' => 'sent', 'expiresIn' => $this->ttlMinutes * 60];
         } catch (\Throwable $e) {
-            return ['status' => 'error', 'message' => $e->getMessage()];
+            // Détail technique dans les journaux du serveur, jamais renvoyé au navigateur (audit #15)
+            $this->logger?->error('Envoi du code SMS impossible', ['exception' => $e]);
+            return ['status' => 'error'];
         }
     }
 

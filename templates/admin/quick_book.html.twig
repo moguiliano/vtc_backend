@@ -81,6 +81,7 @@
     {% endif %}
 
     <form method="post">
+        <input type="hidden" name="_token" value="{{ csrf_token('quick_book') }}">
         <p class="section-title">1. Choisir le forfait</p>
         {% for forfait in forfaits %}
         <label class="forfait-card d-flex justify-content-between align-items-center">
