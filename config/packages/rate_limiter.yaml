@@ -1,0 +1,16 @@
+# Limites anti-abus (audit #2 et #9). Compteurs gardés dans le cache de Symfony (var/cache).
+framework:
+    rate_limiter:
+        # Envoi d'un code SMS : 5 par heure et par connexion internet (adresse IP).
+        # S'ajoute à la limite de 60 s par numéro d'OtpService.
+        otp_envoi:
+            policy: sliding_window
+            lock_factory: null # pas besoin de verrou (compteurs approximatifs suffisent)
+            limit: 5
+            interval: '1 hour'
+        # Calcul d'un trajet (appel payant à HERE Maps) : 60 par heure et par adresse IP.
+        calcul_trajet:
+            policy: sliding_window
+            lock_factory: null # pas besoin de verrou (compteurs approximatifs suffisent)
+            limit: 60
+            interval: '1 hour'

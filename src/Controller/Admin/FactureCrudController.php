@@ -127,8 +127,7 @@ class FactureCrudController extends AbstractCrudController
         yield ChoiceField::new('modeReglement', 'Règlement')
             ->setChoices(['Carte bancaire' => 'carte_bancaire', 'Espèces' => 'especes'])
             ->hideOnIndex();
-        yield TextField::new('reservation', 'Réservation liée')
-            ->onlyOnDetail()
-            ->formatValue(fn($v, Facture $f) => $f->getReservation() ? '#' . $f->getReservation()->getId() : '—');
+        // Texte calculé : un TextField sur l'objet Reservation lui-même plantait (erreur 500, audit #28)
+        yield TextField::new('reservationLibelle', 'Réservation liée')->onlyOnDetail();
     }
 }
