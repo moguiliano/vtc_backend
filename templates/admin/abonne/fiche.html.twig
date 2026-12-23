@@ -4,7 +4,7 @@
 
 {% block content_title %}
     Abonné : {{ entreprise.nom }}
-    <span class="badge bg-{{ entreprise.enAttente ? 'warning' : (entreprise.etat.value == 'lecture_seule' ? 'secondary' : 'success') }} ms-2" style="font-size:.8rem;vertical-align:middle;">{{ entreprise.etat.label }}</span>
+    <span class="badge text-bg-{{ entreprise.enAttente ? 'warning' : (entreprise.etat.value == 'lecture_seule' ? 'secondary' : 'success') }} ms-2" style="font-size:.8rem;vertical-align:middle;">{{ entreprise.etat.label }}</span>
 {% endblock %}
 
 {% block page_actions %}
